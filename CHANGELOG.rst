@@ -8,6 +8,11 @@ Unreleased
 Added
 -----
 
+* Add option ``--weather-year`` to select the weather year for all
+  scenarios (feed-in, heat demand time series, heat pump COP); removes the
+  hard-coded 2011 in ``pv_rooftop`` and the ``eGon2035`` lookup in
+  ``renewable_feedin`` (reGon use case 3)
+
 * Integrate egon-validation framework for data quality checks
   `PR #1375 <https://github.com/openego/eGon-data/pull/1375>`_
 * Make egon-data runnable in python 3.10

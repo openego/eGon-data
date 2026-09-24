@@ -370,7 +370,7 @@ def wind():
         ["E-141", "E-126"]
     ]
 
-    weather_year = get_sector_parameters("global", "eGon2035")["weather_year"]
+    weather_year = egon.data.config.weather_year()
 
     df = pd.DataFrame(
         index=weather_cells.index,

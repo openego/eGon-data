@@ -113,6 +113,18 @@ from sqlalchemy.orm import Session
     show_default=True,
 )
 @click.option(
+    "--weather-year",
+    default=2011,
+    type=int,
+    metavar="YEAR",
+    help=(
+        "Weather year used for all scenarios (renewable feed-in, heat"
+        " demand time series, heat pump COP). Must be a non-leap year with"
+        " ERA5 data, e.g. 2011 (reference), 2010 or 2022."
+    ),
+    show_default=True,
+)
+@click.option(
     "--household-electrical-demand-source",
     type=click.Choice(["bottom-up-profiles", "slp"]),
     default="slp",
