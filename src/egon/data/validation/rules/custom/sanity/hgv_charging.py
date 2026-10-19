@@ -1998,13 +1998,15 @@ class HgvOrphanTimeseries(_HgvRule):
     def get_query(self, ctx):
         parts = []
         for name, (table, ts_table, id_col) in COMPONENTS.items():
-            parts.append(f"""
+            parts.append(
+                f"""
             SELECT '{ts_table}' AS ts_table, count(*) AS n_orphans
             FROM {ts_table} t
             WHERE t.scn_name = :scenario AND NOT EXISTS (
                 SELECT 1 FROM {table} x
                 WHERE x.scn_name = t.scn_name AND x.{id_col} = t.{id_col}
-            )""")
+            )"""
+            )
         return " UNION ALL ".join(parts)
 
     def evaluate_df(self, df, ctx):
