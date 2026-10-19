@@ -38,6 +38,18 @@ Added
   placement is a calculation that happens in memory and leaves only counts
   in the run log.
   `#1414 <https://github.com/openego/eGon-data/issues/1414>`_
+* Add a fixed floor for heat pumps along the scenario chain
+  status2024 -> reGon2037 -> reGon2045, so a building with a heat pump keeps it
+  (at least at its inherited capacity) in later scenarios. eGon2035 is not on the
+  chain and keeps its independent distribution.
+  `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
+* Add validation rules for the individual heat pump tables
+  (``egon_building_heat_peak_loads``, ``egon_hp_capacity_buildings``,
+  ``egon_etrago_timeseries_individual_heating``) to HeatPumpsCascade: value
+  ranges, the sizing rule, capacity targets per federal state, the heat pump
+  floor chain, district heating overlap and the energy balance of the time
+  series. Replaces the scenario-dependent row count of the peak load table.
+  `#1526 <https://github.com/openego/eGon-data/issues/1526>`_
 * Add dataset EthosBuilda, importing the ETHOS.BUILDA synthetic building
   stock from Zenodo
   `#1310 <https://github.com/openego/eGon-data/issues/1310>`_
@@ -48,15 +60,25 @@ Added
   alongside home batteries, and separate eTraGo carriers/cost parameters 
   ('BESS' vs'home_battery') instead of one generic 'battery' carrier
   `#1478 <https://github.com/openego/eGon-data/issues/1478>`_
+* Add new eMobility dataset for public buses (vehicle class M3): static depot
+  charging loads per scenario, written per-depot to
+  demand.egon_ev_bus_charging_depot for eDisGo and aggregated per eTraGo bus
+  under the new carrier 'land_transport_bus'
+  `#1461 <https://github.com/openego/eGon-data/issues/1461>`_
 
 * Add electric HGV charging demand model (vehicle classes N2, N3, N3S) for the
   NEP-2025-aligned scenarios reGon2037 and reGon2045, as a sibling dataset to
   the hydrogen-based HeavyDutyTransport
   `#1436 <https://github.com/openego/eGon-data/issues/1436>`_
+* Add data center demand and waste heat for reGon2037 and reGon2045
+  `#1428 <https://github.com/openego/eGon-data/issues/1428>`_
 
 Changed
 -------
 
+* Changes to improve the matching of the Kraftwerksliste from the NEP
+  and the corresponding MaStR-data for CHP. 
+  '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
 * Determine residential buildings by intersecting OSM buildings with
   ETHOS.BUILDA instead of filtering by OSM tags alone, keeping the ETHOS
   attributes and the provenance of each match, retain the previous filter's
@@ -129,6 +151,28 @@ Changed
 Bug Fixes
 ---------
 
+* Run the heat pump floor chain in order across datasets: HeatPumpsCascade now
+  depends on HeatPumpsStatusQuo, so cascade scenarios can no longer read a
+  status quo that is still being written and silently lose their inherited
+  floor. A partially written predecessor is detected and raises instead of
+  being treated as an empty floor.
+  `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
+* Raise an MV grid's heat pump capacity target to its inherited floor instead
+  of failing the run when the top-down target falls below the floor, and log
+  the overshoot as a warning. Also warn when part of a grid's target cannot be
+  assigned to any building, e.g. because all remaining candidates are below
+  the minimum heat pump size.
+  `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
+* Exclude buildings with zero heat peak load from heat pump allocation, so they
+  no longer end up in egon_hp_capacity_buildings with a capacity of 0.
+  `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
+* Create the heat pump output tables in a single shared task instead of racing
+  checkfirst=True creates from the per-scenario delete tasks, which could fail
+  with a UniqueViolation under the LocalExecutor.
+  `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
+* Fixes distribution of small heat pumps due to incremental small heat demands 
+  by implementing a minimal heat demand for the installation of a heat pump
+  `#1496 <https://github.com/openego/eGon-data/issues/1496>`_
 * Fix URL of BASt traffic data
   `#1347 <https://github.com/openego/eGon-data/issues/1347>`_
 * Discard scenario_path tasks
@@ -183,6 +227,23 @@ Bug Fixes
   pumped hydro uses ``mastr_id`` for the reGon path, and the CHP flag is
   normalized to ``Ja``/``Nein`` on import
   `#1510 <https://github.com/openego/eGon-data/issues/1510>`_
+* Align timeseries of other calendar years to the weather year 2011, so
+  that weekends fall on the same model days in all sectors: foreign
+  electricity demands from TYNDP (2018 calendar) and ENTSO-E (status
+  scenario year, the leap day is no longer dropped) and the industrial
+  gas demand from FfE (2012) are shifted by whole days to the weekdays of
+  2011. The CTS heat demand profiles are created for 2011 instead of 2017,
+  the 2011 temperatures are added to the demandregio cache in the data
+  bundle as the FfE API does not provide them
+  `#1523 <https://github.com/openego/eGon-data/issues/1523>`_
+* Fix 123 TWh of household demand missing from ``grid.egon_etrago_load``:
+  ``ElectricalLoadEtrago`` now depends on the ``HouseholdDemands`` dataset,
+  not a bare task, and ``demands_per_bus`` raises on an empty source
+  `#1527 <https://github.com/openego/eGon-data/issues/1527>`_
+* Fix household profiles ignoring the scenario: fixed at 123.9 TWh for every
+  year, they are now scaled in ``mv_grid_district_HH_electricity_load`` to
+  ``demand.egon_demandregio_hh`` (110.5 TWh status2024, 83.0 TWh reGon2037)
+  `#1527 <https://github.com/openego/eGon-data/issues/1527>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
