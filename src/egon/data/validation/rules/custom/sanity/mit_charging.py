@@ -67,6 +67,10 @@ ATOL_BAND = 1e-9
 #: scenario takes hours. In test mode every location is checked.
 OCCUPANCY_SAMPLE_EVERY = 20
 
+#: Relative tolerance of :class:`MitEventDeliverable`: the capped demand
+#: and the power are stored as float32 (REAL), ~6e-8 relative.
+RTOL_DELIVERABLE = 1e-6
+
 #: Hours of every timeseries.
 N_TIMESTEPS = 8760
 
@@ -1272,6 +1276,87 @@ class MitDeficitWithinBattery(_MitRule):
             problems,
             f"{int(events.n)} charging events within their battery, peak "
             f"deficit at most {float(models.worst):.3f} of e_nom",
+        )
+
+
+class MitEventDeliverable(_MitRule):
+    """
+    Check that every charging event can recharge its demand within its
+    stop: ``charging_demand <= charging_capacity_grid * eta_cp *
+    (park_end - park_start) / 4``.
+
+    A charging event that cannot makes every flexibility band built from
+    it infeasible -- the eTraGo store band as well as eDisGo's energy
+    bands, which are built per event. The import caps the delivered
+    demand at this bound (``mit_import._cap_charging_demand``) and keeps
+    it in ``charging_demand_delivered``; the rule also checks that the cap
+    never raised a demand and reports how much it removed.
+    """
+
+    def evaluate_scenario(self, engine, ctx):
+        eta = self._eta_cp(engine)
+        deliverable = (
+            "t.charging_capacity_grid * :eta"
+            " * (t.park_end - t.park_start) / 4.0"
+        )
+        events = self._query(
+            engine,
+            f"""
+            SELECT
+                COUNT(*) AS n,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand
+                        > (1 + {RTOL_DELIVERABLE}) * {deliverable}
+                ) AS above,
+                MAX(t.charging_demand / NULLIF({deliverable}, 0)) AS worst,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand_delivered IS NULL
+                ) AS no_delivered,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand > (1 + {RTOL_DELIVERABLE})
+                        * t.charging_demand_delivered
+                ) AS raised,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand < t.charging_demand_delivered
+                ) AS capped,
+                SUM(t.charging_demand_delivered - t.charging_demand)
+                    AS capped_kwh,
+                SUM(t.charging_demand_delivered) AS delivered_kwh
+            FROM {TRIP_TABLE} t
+            WHERE t.scenario = :scenario
+            """,
+            eta=eta,
+        ).iloc[0]
+        if not events.n:
+            return self._no_rows(TRIP_TABLE)
+        problems = []
+        if int(events.above):
+            problems.append(
+                f"{int(events.above)} of {int(events.n)} charging events "
+                f"cannot recharge their demand within their stop (up to "
+                f"{float(events.worst):.4f}x)"
+            )
+        if int(events.no_delivered):
+            problems.append(
+                f"{int(events.no_delivered)} events without "
+                f"charging_demand_delivered"
+            )
+        if int(events.raised):
+            problems.append(
+                f"{int(events.raised)} events with a demand above the "
+                f"delivered one"
+            )
+        share = (
+            float(events.capped_kwh) / float(events.delivered_kwh)
+            if events.delivered_kwh
+            else 0.0
+        )
+        return self._problems_result(
+            problems,
+            f"all {int(events.n)} charging events can recharge their demand "
+            f"within their stop; the import capped {int(events.capped)} of "
+            f"them by {float(events.capped_kwh or 0):.1f} kWh "
+            f"({share:.2e} of the delivered demand)",
         )
 
 

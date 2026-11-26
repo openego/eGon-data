@@ -6,6 +6,7 @@ from .mit_charging import (  # noqa: F401
     MitBusByLevel,
     MitDeficitWithinBattery,
     MitDiagnostics,
+    MitEventDeliverable,
     MitEventArrayReferences,
     MitEventArrayTotal,
     MitEventArrayUseCase,

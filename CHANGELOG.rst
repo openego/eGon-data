@@ -187,6 +187,15 @@ Bug Fixes
   at what its stop can recharge, check it against the battery capacity,
   and store validation results with a plain bool
   `#1460 <https://github.com/openego/eGon-data/issues/1460>`_
+* M1/N1: cap the charging demand of every event on import at what its
+  parking window can recharge (``P * eta_cp * window``) and keep the
+  delivered value in ``charging_demand_delivered``: ~0.1 % of the
+  delivered events could not be recharged within their stop, by up to one
+  timestep, which made flexibility bands built from them infeasible. The
+  cap was applied only inside the eTraGo model before, so eDisGo and
+  other readers of the event table still saw them. A new rule checks
+  that every event is deliverable
+  `#1460 <https://github.com/openego/eGon-data/issues/1460>`_
 * M1/N1: recognise a left-over extraction of an earlier delivery instead
   of importing it, fail on missing columns and on duplicate charging
   location ids before the import, and delete eTraGo links orphaned by a
