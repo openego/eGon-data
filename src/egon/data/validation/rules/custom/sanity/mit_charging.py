@@ -40,6 +40,9 @@ import numpy as np
 import pandas as pd
 
 import egon.data.config
+from egon.data.validation.rules.custom.sanity.band_feasibility import (
+    band_gaps,
+)
 
 #: Relative tolerance for energies summed in Python and SQL. Measured
 #: deviations are float32 rounding of the stored timeseries.
@@ -1476,7 +1479,7 @@ class MitBandReachable(_MitRule):
                 buses=buses[start : start + self.BATCH],
             )
             for row in df.itertuples():
-                shortfall, excess = _band_gaps(
+                shortfall, excess = band_gaps(
                     e_initial=row.e_initial,
                     lower=np.asarray(row.e_min_pu, dtype=float) * row.e_nom,
                     upper=np.asarray(row.e_max_pu, dtype=float) * row.e_nom,
@@ -1502,28 +1505,6 @@ class MitBandReachable(_MitRule):
             ),
             f"all {len(buses)} models can follow their band",
         )
-
-
-def _band_gaps(e_initial, lower, upper, driving, capacity):
-    """
-    Largest shortfall below the lower band of the charge-as-early-as-
-    possible path of a store, and largest excess above the upper band of
-    the path without charging, in its energy unit; both 0 if the band is
-    feasible. After a gap a path continues from the violated bound, so
-    later hours are judged on their own.
-    """
-    full, empty = e_initial, e_initial
-    shortfall, excess = 0.0, 0.0
-    for t in range(len(lower)):
-        full = min(full - driving[t] + capacity[t], upper[t])
-        if full < lower[t]:
-            shortfall = max(shortfall, lower[t] - full)
-            full = lower[t]
-        empty = max(empty - driving[t], lower[t])
-        if empty > upper[t]:
-            excess = max(excess, empty - upper[t])
-            empty = upper[t]
-    return shortfall, excess
 
 
 class MitLowflexPair(_MitRule):
