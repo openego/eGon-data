@@ -428,6 +428,11 @@ Bug Fixes
   outside of all mv grid districts are assigned to the nearest grid
   within 1 km instead of ``bus_id = -1``
   `#1589 <https://github.com/openego/eGon-data/issues/1589>`_
+* Fix residential buildings missing from ``osm_buildings_filtered`` since
+  ETHOS.BUILDA, which ding0 and eDisGo dropped together with their demand,
+  heat pumps and PV rooftop: they are now added to it, and a validation
+  checks the subset relation
+  `#1574 <https://github.com/openego/eGon-data/issues/1574>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
