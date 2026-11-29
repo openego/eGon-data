@@ -42,7 +42,7 @@ class EgonEmobChargingInfrastructure(Base):
 
 def add_metadata():
     """
-    Add metadata to table grid.egon_emob_charging_infrastructure
+    Add metadata to the tables of the charging infrastructure dataset
     """
     sources, targets = load_sources_and_targets("MITChargingInfrastructure")
 

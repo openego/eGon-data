@@ -4,6 +4,11 @@ Motorized Individual Travel (MIT) Charging Infrastructure
 Main module for preparation of static model data for charging infrastructure for
 motorized individual travel.
 
+Legacy methodology (`eGon2035`) only. The charging locations of the new
+methodology are delivered with the vehicles and their events and imported
+by the MIT dataset itself, cf.
+:mod:`egon.data.datasets.emobility.motorized_individual_travel.charging_locations`.
+
 """
 
 from __future__ import annotations
@@ -16,6 +21,7 @@ import requests
 
 from egon.data import config, db
 from egon.data.datasets import Dataset, DatasetSources, DatasetTargets
+from egon.data.datasets.emobility.mit_lgv_input_data import legacy_scenarios
 from egon.data.datasets.emobility.motorized_individual_travel_charging_infrastructure.db_classes import (  # noqa: E501
     EgonEmobChargingInfrastructure,
     add_metadata,
@@ -90,7 +96,18 @@ def unzip_file(source: Path, target: Path) -> None:
 def get_tracbev_data() -> None:
     """
     Wrapper function to get TracBEV data provided on Zenodo.
+
+    Legacy methodology only: scenarios on the new methodology take their
+    charging sites from the delivered M1+N1 input data, cf.
+    :func:`.charging_location_import.import_charging_locations`.
     """
+    if not legacy_scenarios(config.settings()["egon-data"]["--scenarios"]):
+        logger.info(
+            "No scenario on the legacy methodology configured, skipping "
+            "the TracBEV download."
+        )
+        return
+
     file = Path(MITChargingInfrastructure.targets.files["tracbev_download"])
     url = MITChargingInfrastructure.sources.urls["tracbev"]
 
@@ -103,7 +120,7 @@ class MITChargingInfrastructure(Dataset):
 
     sources = DatasetSources(
         urls={
-            "tracbev": "https://zenodo.org/record/6466480/files/data.zip?download=1"
+            "tracbev": "https://zenodo.org/record/6466480/files/data.zip?download=1",
         },
         tables={
             "mv_grid_districts": "grid.egon_mv_grid_district",
@@ -141,7 +158,9 @@ class MITChargingInfrastructure(Dataset):
     targets = DatasetTargets(
         files={"tracbev_download": "charging_infrastructure/data.zip"},
         tables={
-            "charging_infrastructure": "grid.egon_emob_charging_infrastructure"
+            "charging_infrastructure": (
+                "grid.egon_emob_charging_infrastructure"
+            ),
         },
     )
 
@@ -166,16 +185,21 @@ class MITChargingInfrastructure(Dataset):
     *Resulting tables*
       * :py:class:`grid.egon_emob_charging_infrastructure
         <egon.data.datasets.emobility.motorized_individual_travel_charging_infrastructure.db_classes.EgonEmobChargingInfrastructure>`
-        is created and filled
+        is created and filled (legacy methodology only)
 
     *Configuration*
 
-    The config of this dataset can be found in *datasets.yml* in section
-    *charging_infrastructure*.
+    Sources and targets are declared as class attributes below.
 
     *Charging Infrastructure*
 
-    The charging infrastructure allocation is based on
+    This dataset serves the **legacy** methodology only. For scenarios on
+    the new one the charging locations are part of the delivered M1+N1
+    input data and are imported, together with their placements, by
+    :py:class:`MotorizedIndividualTravel
+    <egon.data.datasets.emobility.motorized_individual_travel.MotorizedIndividualTravel>`.
+
+    For the legacy methodology the allocation is based on
     `TracBEV <https://github.com/rl-institut/tracbev>`_. TracBEV is a tool for the
     regional allocation of charging infrastructure. In practice this allows users to
     use results generated via `SimBEV <https://github.com/rl-institut/simbev>`_ and
@@ -187,7 +211,7 @@ class MITChargingInfrastructure(Dataset):
     #:
     name: str = "MITChargingInfrastructure"
     #:
-    version: str = "0.0.9"
+    version: str = "0.2.0"
 
     def __init__(self, dependencies):
         super().__init__(
@@ -195,10 +219,7 @@ class MITChargingInfrastructure(Dataset):
             version=self.version,
             dependencies=dependencies,
             tasks=(
-                {
-                    create_tables,
-                    get_tracbev_data,
-                },
+                {create_tables, get_tracbev_data},
                 run_tracbev,
                 add_metadata,
             ),
