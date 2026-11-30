@@ -534,6 +534,14 @@ Bug Fixes
   heat pumps and PV rooftop: they are now added to it, and a validation
   checks the subset relation
   `#1574 <https://github.com/openego/eGon-data/issues/1574>`_
+* Remove small gas CHP from reGon2045, which has no CH4 grid in Germany:
+  the target for CHP < 10 MW was copied from the NEP 2035 (2021) and is set
+  to zero in NEP_V2025_scnC2037.xlsx, which needs the updated data bundle.
+  Existing CHP from MaStR are skipped without a target, ``others`` CHP are
+  written without CH4 bus and scenarios without gas CHP get no gas CHP
+  links. Affected datasets: Chp, ChpEtrago; ScenarioCapacities has to be
+  rerun with the updated file
+  `#1601 <https://github.com/openego/eGon-data/issues/1601>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
