@@ -155,6 +155,9 @@ Changed
   and foreign batteries; cost parameters renamed accordingly
   ('battery inverter', 'battery storage', capital_cost 'battery')
   `#1582 <https://github.com/openego/eGon-data/issues/1582>`_
+* Use separate ``max_hours`` values for home batteries (2.5 h) and large-scale
+  batteries (2 h) instead of 6 h for all batteries
+  `#1600 <https://github.com/openego/eGon-data/issues/1600>`_
 
 
 Bug Fixes

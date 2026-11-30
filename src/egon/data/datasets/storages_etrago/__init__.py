@@ -55,7 +55,7 @@ class StorageEtrago(Dataset):
     #:
     name: str = "StorageEtrago"
     #:
-    version: str = "0.0.10"
+    version: str = "0.0.11"
 
     def __init__(self, dependencies):
         super().__init__(
@@ -139,12 +139,7 @@ def extendable_batteries_per_scenario(scenario):
         ))
         """)
 
-    # Efficiency/max_hours/standing_loss/cyclic_state_of_charge are shared
-    # between battery and home_battery - identical in the source cost data,
-    # Only capital_cost/lifetime differ per carrier.
-    efficiency = get_sector_parameters("electricity", scenario)["efficiency"][
-        "battery"
-    ]
+    efficiencies = get_sector_parameters("electricity", scenario)["efficiency"]
     capital_cost = get_sector_parameters("electricity", scenario)[
         "capital_cost"
     ]
@@ -172,6 +167,8 @@ def extendable_batteries_per_scenario(scenario):
             AND scenario = '{scenario}'
             GROUP BY bus_id;
             """)
+
+        efficiency = efficiencies[carrier]
 
         batteries = substation_buses.copy()
         batteries["storage_id"] = db.next_etrago_id(
