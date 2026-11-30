@@ -684,7 +684,11 @@ def insert_large_chp(sources, target, EgonChp, scenario):
                 th_capacity=row.th_capacity,
                 voltage_level=row.voltage_level,
                 electrical_bus_id=row.bus_id,
-                ch4_bus_id=row.gas_bus_id,
+                # There are no CH4 buses in Germany in reGon2045. The remaining
+                # CHP ('others') are not connected to the gas grid.
+                ch4_bus_id=(
+                    None if pd.isna(row.gas_bus_id) else row.gas_bus_id
+                ),
                 district_heating=row.district_heating,
                 scenario=scenario,
                 geom=f"SRID=4326;POINT({row.geometry.x} {row.geometry.y})",
