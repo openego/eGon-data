@@ -102,6 +102,15 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
     
             insert_mastr_chp(mastr_chp, EgonChp, scenario)
     if scenario in ["reGon2037", "reGon2045"]:
+        # Select installed capacity per scenario and carrier
+        targets = select_target("small_chp", scenario)
+
+        # Without a target capacity (reGon2045), there are no small gas CHP,
+        # so the existing CHP from MaStR are not inserted either
+        if targets.sum() == 0:
+            print(f"No target capacity for small CHP in {scenario}")
+            return
+
         # as MaStR is not yet grouped (done for eGon2035 in func:insert_large_chps)
         # it needs to be grouped in the same way
         # Aggregate units from MaStR to one power plant
@@ -130,8 +139,6 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
             (MaStR_konv.el_capacity <= 10)
             & (MaStR_konv.th_capacity > 0)
         ]
-        # Select installed capacity per scenario and carrier
-        targets = select_target("small_chp", scenario)
     
         for federal_state in targets.index:
             mastr_chp = gpd.GeoDataFrame(
