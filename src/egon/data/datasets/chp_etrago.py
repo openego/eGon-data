@@ -118,62 +118,64 @@ def insert_scenario(scenario):
     chp_generator_dh = chp_dh[chp_dh.carrier != "gas"].index
 
     # Create geodataframes for gas CHP plants
-    chp_el = link_geom_from_buses(
-        gpd.GeoDataFrame(
-            index=chp_link_dh,
-            data={
-                "scn_name": scenario,
-                "bus0": chp_dh.loc[chp_link_dh, "ch4_bus_id"].astype(int),
-                "bus1": chp_dh.loc[chp_link_dh, "electrical_bus_id"].astype(
-                    int
-                ),
-                "p_nom": chp_dh.loc[chp_link_dh, "el_capacity"]
-                / efficiency_el,
-                "efficiency": efficiency_el,
-                "carrier": "central_gas_CHP",
-            },
-        ),
-        scenario,
-    )
-    # Set index
-    chp_el["link_id"] = db.next_etrago_id("link", len(chp_el))
+    # (there are no gas CHP in reGon2045)
+    if len(chp_link_dh) > 0:
+        chp_el = link_geom_from_buses(
+            gpd.GeoDataFrame(
+                index=chp_link_dh,
+                data={
+                    "scn_name": scenario,
+                    "bus0": chp_dh.loc[chp_link_dh, "ch4_bus_id"].astype(int),
+                    "bus1": chp_dh.loc[
+                        chp_link_dh, "electrical_bus_id"
+                    ].astype(int),
+                    "p_nom": chp_dh.loc[chp_link_dh, "el_capacity"]
+                    / efficiency_el,
+                    "efficiency": efficiency_el,
+                    "carrier": "central_gas_CHP",
+                },
+            ),
+            scenario,
+        )
+        # Set index
+        chp_el["link_id"] = db.next_etrago_id("link", len(chp_el))
 
-    # Add marginal cost which is only VOM in case of gas chp
-    chp_el["marginal_cost"] = marginal_cost_chp
+        # Add marginal cost which is only VOM in case of gas chp
+        chp_el["marginal_cost"] = marginal_cost_chp
 
-    # Insert into database
-    chp_el.to_postgis(
-        ChpEtrago.targets.get_table_name("link"),
-        schema=ChpEtrago.targets.get_table_schema("link"),
-        con=db.engine(),
-        if_exists="append",
-    )
+        # Insert into database
+        chp_el.to_postgis(
+            ChpEtrago.targets.get_table_name("link"),
+            schema=ChpEtrago.targets.get_table_schema("link"),
+            con=db.engine(),
+            if_exists="append",
+        )
 
-    #
-    chp_heat = link_geom_from_buses(
-        gpd.GeoDataFrame(
-            index=chp_link_dh,
-            data={
-                "scn_name": scenario,
-                "bus0": chp_dh.loc[chp_link_dh, "ch4_bus_id"].astype(int),
-                "bus1": chp_dh.loc[chp_link_dh, "heat_bus_id"].astype(int),
-                "p_nom": chp_dh.loc[chp_link_dh, "th_capacity"]
-                / efficiency_heat,
-                "efficiency": efficiency_heat,
-                "carrier": "central_gas_CHP_heat",
-            },
-        ),
-        scenario,
-    )
+        #
+        chp_heat = link_geom_from_buses(
+            gpd.GeoDataFrame(
+                index=chp_link_dh,
+                data={
+                    "scn_name": scenario,
+                    "bus0": chp_dh.loc[chp_link_dh, "ch4_bus_id"].astype(int),
+                    "bus1": chp_dh.loc[chp_link_dh, "heat_bus_id"].astype(int),
+                    "p_nom": chp_dh.loc[chp_link_dh, "th_capacity"]
+                    / efficiency_heat,
+                    "efficiency": efficiency_heat,
+                    "carrier": "central_gas_CHP_heat",
+                },
+            ),
+            scenario,
+        )
 
-    chp_heat["link_id"] = db.next_etrago_id("link", len(chp_heat))
+        chp_heat["link_id"] = db.next_etrago_id("link", len(chp_heat))
 
-    chp_heat.to_postgis(
-        ChpEtrago.targets.get_table_name("link"),
-        schema=ChpEtrago.targets.get_table_schema("link"),
-        con=db.engine(),
-        if_exists="append",
-    )
+        chp_heat.to_postgis(
+            ChpEtrago.targets.get_table_name("link"),
+            schema=ChpEtrago.targets.get_table_schema("link"),
+            con=db.engine(),
+            if_exists="append",
+        )
 
     # Insert biomass, coal, oil and other CHP as generators
     # Create geodataframes for CHP plants
@@ -254,37 +256,38 @@ def insert_scenario(scenario):
 
     chp_generator_ind = chp_industry[chp_industry.carrier != "gas"].index
 
-    chp_el_ind = link_geom_from_buses(
-        gpd.GeoDataFrame(
-            index=chp_link_ind,
-            data={
-                "scn_name": scenario,
-                "bus0": chp_industry.loc[chp_link_ind, "ch4_bus_id"].astype(
-                    int
-                ),
-                "bus1": chp_industry.loc[
-                    chp_link_ind, "electrical_bus_id"
-                ].astype(int),
-                "p_nom": chp_industry.loc[chp_link_ind, "el_capacity"]
-                / efficiency_el,
-                "efficiency": efficiency_el,
-                "carrier": "industrial_gas_CHP",
-            },
-        ),
-        scenario,
-    )
+    if len(chp_link_ind) > 0:
+        chp_el_ind = link_geom_from_buses(
+            gpd.GeoDataFrame(
+                index=chp_link_ind,
+                data={
+                    "scn_name": scenario,
+                    "bus0": chp_industry.loc[
+                        chp_link_ind, "ch4_bus_id"
+                    ].astype(int),
+                    "bus1": chp_industry.loc[
+                        chp_link_ind, "electrical_bus_id"
+                    ].astype(int),
+                    "p_nom": chp_industry.loc[chp_link_ind, "el_capacity"]
+                    / efficiency_el,
+                    "efficiency": efficiency_el,
+                    "carrier": "industrial_gas_CHP",
+                },
+            ),
+            scenario,
+        )
 
-    chp_el_ind["link_id"] = db.next_etrago_id("link", len(chp_el_ind))
+        chp_el_ind["link_id"] = db.next_etrago_id("link", len(chp_el_ind))
 
-    # Add marginal cost which is only VOM in case of gas chp
-    chp_el_ind["marginal_cost"] = marginal_cost_chp
+        # Add marginal cost which is only VOM in case of gas chp
+        chp_el_ind["marginal_cost"] = marginal_cost_chp
 
-    chp_el_ind.to_postgis(
-        ChpEtrago.targets.get_table_name("link"),
-        schema=ChpEtrago.targets.get_table_schema("link"),
-        con=db.engine(),
-        if_exists="append",
-    )
+        chp_el_ind.to_postgis(
+            ChpEtrago.targets.get_table_name("link"),
+            schema=ChpEtrago.targets.get_table_schema("link"),
+            con=db.engine(),
+            if_exists="append",
+        )
 
     # Insert biomass CHP as generators
     chp_el_ind_gen = pd.DataFrame(
