@@ -2938,6 +2938,9 @@ def determine_hp_cap_peak_load_mvgd_ts_2035(mvgd_ids, scenario):
                 peak_load_2035.loc[buildings_resistive_heater]
                 / efficiency_resistive_heater
             ).rename("capacity")
+            # .loc takes the index name of the (unnamed) indexer, so set it
+            # here, otherwise reset_index() creates a column "index"
+            rh_cap_per_building.index.name = "building_id"
 
             df_rh_cap_per_building_db = pd.concat(
                 [df_rh_cap_per_building_db, rh_cap_per_building.reset_index()],
