@@ -58,8 +58,8 @@ Added
 * Use MaStR data for home_batteries for allocation for all scenarios (status + future)
   `#1470 <https://github.com/openego/eGon-data/issues/1470>`_
 * Distinguish grid-scale battery storage (new carrier 'BESS') from home batteries
-  throughout the pipeline: real MaStR-based BESS carry-forward (aged, all scenarios) 
-  alongside home batteries, and separate eTraGo carriers/cost parameters 
+  throughout the pipeline: real MaStR-based BESS carry-forward (aged, all scenarios)
+  alongside home batteries, and separate eTraGo carriers/cost parameters
   ('BESS' vs'home_battery') instead of one generic 'battery' carrier
   `#1478 <https://github.com/openego/eGon-data/issues/1478>`_
 * Add new eMobility dataset for public buses (vehicle class M3): static depot
@@ -79,7 +79,7 @@ Changed
 -------
 
 * Changes to improve the matching of the Kraftwerksliste from the NEP
-  and the corresponding MaStR-data for CHP. 
+  and the corresponding MaStR-data for CHP.
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
 * Determine residential buildings by intersecting OSM buildings with
   ETHOS.BUILDA instead of filtering by OSM tags alone, keeping the ETHOS
@@ -175,7 +175,7 @@ Bug Fixes
   checkfirst=True creates from the per-scenario delete tasks, which could fail
   with a UniqueViolation under the LocalExecutor.
   `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
-* Fixes distribution of small heat pumps due to incremental small heat demands 
+* Fixes distribution of small heat pumps due to incremental small heat demands
   by implementing a minimal heat demand for the installation of a heat pump
   `#1496 <https://github.com/openego/eGon-data/issues/1496>`_
 * Fix URL of BASt traffic data
@@ -282,6 +282,11 @@ Bug Fixes
 * Fix the OSM download failing with ``HTTP Error 308``: update the
   Geofabrik URLs to their new location
   `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
+* Fix residential buildings missing from ``osm_buildings_filtered`` since
+  ETHOS.BUILDA, which ding0 and eDisGo dropped together with their demand,
+  heat pumps and PV rooftop: they are now added to it, and a validation
+  checks the subset relation
+  `#1574 <https://github.com/openego/eGon-data/issues/1574>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
