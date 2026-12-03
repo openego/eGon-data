@@ -8,16 +8,26 @@ import pandas as pd
 from egon.data import config, db
 from egon.data.datasets import Dataset, DatasetSources, DatasetTargets
 from egon.data.datasets.scenario_parameters import get_sector_parameters
-from egon.data.datasets.scenario_parameters.parameters import (
-    INDIVIDUAL_HEATING_SHARE_TECHNOLOGIES,
-)
 from egon.data.db import next_etrago_id
+
+#: Carrier of the individual heating time series per rural heat bus carrier.
+#: Buildings with resistive heaters have their own bus, so that their demand
+#: is not covered by the heat pumps of the 'rural_heat' bus.
+RURAL_HEAT_TIMESERIES_CARRIER = {
+    "rural_heat": "heat_pump",
+    "rural_resistive_heat": "resistive_heater",
+}
 
 
 def hts_to_etrago(scenario):
     sources = HtsEtragoTable.sources
     targets = HtsEtragoTable.targets
-    carriers = ["central_heat", "rural_heat", "rural_gas_boiler"]
+    carriers = [
+        "central_heat",
+        "rural_heat",
+        "rural_resistive_heat",
+        "rural_gas_boiler",
+    ]
 
     if "status" in scenario:
         carriers = ["central_heat", "rural_heat"]
@@ -53,7 +63,7 @@ def hts_to_etrago(scenario):
                 bus_area, disct_time_series, on="area_id", how="inner"
             )
 
-        elif carrier == "rural_heat":
+        elif carrier in RURAL_HEAT_TIMESERIES_CARRIER:
             # interlinking heat_bus_id and mv_grid bus_id. The heat buses
             # are placed at the centroid of the mv grid district, but their
             # coordinates can differ in the last digits, so a tolerance is
@@ -76,20 +86,15 @@ def hts_to_etrago(scenario):
                  """)
             ##**scenario name still needs to be adjusted in bus_sub**
 
-            # individual heating time series. Buildings with resistive heaters
-            # (only in scenarios with individual_heating_shares) are supplied
-            # via the rural heat bus as well.
-            rural_heat_carriers = ", ".join(
-                f"'{c}'"
-                for c in dict.fromkeys(
-                    ["heat_pump", *INDIVIDUAL_HEATING_SHARE_TECHNOLOGIES]
-                )
-            )
+            # individual heating time series of the buildings supplied via
+            # this bus: heat pumps ('rural_heat') or resistive heaters
+            # ('rural_resistive_heat', only in scenarios with
+            # individual_heating_shares)
             ind_time_series = db.select_dataframe(f"""
                 SELECT scenario, bus_id, dist_aggregated_mw
                 FROM {sources.tables["individual_heating_timeseries"]}
                 WHERE scenario ='{scenario}'
-                AND carrier IN ({rural_heat_carriers})
+                AND carrier = '{RURAL_HEAT_TIMESERIES_CARRIER[carrier]}'
                 """)
 
             # one load per heat bus
@@ -188,6 +193,12 @@ def hts_to_etrago(scenario):
             SELECT load_id FROM {targets.tables["loads"]}
             WHERE scn_name = '{scenario}')
             """)
+
+        # e.g. no resistive heaters in scenarios without
+        # individual_heating_shares
+        if bus_ts.empty:
+            print(f"No {carrier} loads in scenario {scenario}.")
+            continue
 
         bus_ts["load_id"] = db.next_etrago_id("load", len(bus_ts))
 
