@@ -63,6 +63,15 @@ PV ground mounted
 
 The distribution of PV ground mounted is implemented in function :func:`insert<egon.data.datasets.power_plants.pv_ground_mounted.insert>`
 which is part of the dataset :class:`PowerPlants<egon.data.datasets.power_plants.PowerPlants>`.
+
+The target values per federal state for reGon2037 and reGon2045 are derived from the NEP 2037/2045
+(version 2025, 2nd draft, Fig. 15 and 18), which only gives the total PV capacity per federal state.
+It is assumed that rooftop PV is distributed to the federal states as in the TSO draft scenario
+framework (Tab. 25). Ground-mounted PV per federal state is the remainder of the NEP total, scaled to
+the national ground-mounted total (see
+:func:`pv_ground_mounted_per_federal_state<egon.data.datasets.scenario_capacities.pv_ground_mounted_per_federal_state>`).
+For eGon2035, the distribution of the draft scenario framework is used as beforehand.
+
 The following steps are conducted:
 
 #. The sites and capacities of exisitng PV parks are imported using MaStR data (see :ref:`mastr-ref`).
@@ -76,6 +85,8 @@ The following steps are conducted:
 #. If expansion of PV ground mounted capacity is required, capacities are calculated depending on the area size of the formerly selected potential areas. The resulting parks are therefore located on the selected potential areas.
 
 #. The resulting capacities are compared to the target values for the specific scenario per federal state. If the target value is exceeded, a linear downscaling is conducted. If the target value is not reached yet, the remaining capacity is distributed linearly among the rest of the potential areas within the state.
+
+#. If the potential areas of a federal state are not sufficient to reach its target value, the remaining capacity is redistributed to the other federal states proportional to their target values, and the previous step is repeated for these states. A warning is logged for each affected federal state.
 
 .. figure:: /images/PV_freiflaeche.png
   :name: pv_ground_mounted-example
@@ -115,12 +126,20 @@ Allocation of MaStR plants to buildings:
 
 * Allocate each generator to an existing building from OSM or a synthetic building
   (see :ref:`building-data-ref`).
-* Determine the quantile each generator and building is in depending on the
-  capacity of the generator and the area of the polygon of the building.
-* Randomly distribute generators within each municipality preferably within
-  the same building area quantile as the generators are capacity wise.
+* Generators with exact coordinates in MaStR (only given for generators above
+  30 kW) are allocated to the nearest free building within 250 m, starting with
+  the largest generators.
+* For all other generators, determine the quantile each generator and building
+  is in depending on the capacity of the generator and the area of the polygon
+  of the building.
+* Randomly distribute these generators within each municipality preferably
+  within the same building area quantile as the generators are capacity wise.
 * If not enough buildings exist within a municipality and quantile additional
   buildings from other quantiles are chosen randomly.
+* Each generator is assigned to the MV grid district of its building. This
+  bus is also used for the status quo PV rooftop generators in
+  ``supply.egon_power_plants`` and thus for eTraGo. Generators without a
+  building keep the MV grid district of their MaStR location.
 
 Disaggregation of PV rooftop scenario capacities:
 

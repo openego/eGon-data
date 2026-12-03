@@ -58,8 +58,8 @@ Added
 * Use MaStR data for home_batteries for allocation for all scenarios (status + future)
   `#1470 <https://github.com/openego/eGon-data/issues/1470>`_
 * Distinguish grid-scale battery storage (new carrier 'BESS') from home batteries
-  throughout the pipeline: real MaStR-based BESS carry-forward (aged, all scenarios) 
-  alongside home batteries, and separate eTraGo carriers/cost parameters 
+  throughout the pipeline: real MaStR-based BESS carry-forward (aged, all scenarios)
+  alongside home batteries, and separate eTraGo carriers/cost parameters
   ('BESS' vs'home_battery') instead of one generic 'battery' carrier
   `#1478 <https://github.com/openego/eGon-data/issues/1478>`_
 * Add new eMobility dataset for public buses (vehicle class M3): static depot
@@ -79,7 +79,7 @@ Changed
 -------
 
 * Changes to improve the matching of the Kraftwerksliste from the NEP
-  and the corresponding MaStR-data for CHP. 
+  and the corresponding MaStR-data for CHP.
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
 * Determine residential buildings by intersecting OSM buildings with
   ETHOS.BUILDA instead of filtering by OSM tags alone, keeping the ETHOS
@@ -148,6 +148,9 @@ Changed
   `#1483 <https://github.com/openego/eGon-data/issues/1483>`_
 * Allign Methodology for laoding NEP target values for Battery storage for all scenarios
   `#1471 <https://github.com/openego/eGon-data/issues/1471>`_
+* Attach the data center loads to existing AC buses and drop the dedicated
+  data center buses and connection lines
+  `#1557 <https://github.com/openego/eGon-data/issues/1557>`_
 
 
 Bug Fixes
@@ -172,7 +175,7 @@ Bug Fixes
   checkfirst=True creates from the per-scenario delete tasks, which could fail
   with a UniqueViolation under the LocalExecutor.
   `#1477 <https://github.com/openego/eGon-data/issues/1477>`_
-* Fixes distribution of small heat pumps due to incremental small heat demands 
+* Fixes distribution of small heat pumps due to incremental small heat demands
   by implementing a minimal heat demand for the installation of a heat pump
   `#1496 <https://github.com/openego/eGon-data/issues/1496>`_
 * Fix URL of BASt traffic data
@@ -250,6 +253,35 @@ Bug Fixes
   links: ``find_heat_connection`` stored the distance of the last checked
   electrolyser candidate instead of the nearest one
   `#1554 <https://github.com/openego/eGon-data/issues/1554>`_
+* Fix ground-mounted PV missing ~10 % of its target in reGon2037/reGon2045:
+  the target per federal state is now derived from the NEP PV total per
+  state minus rooftop PV (TSO draft split) instead of the draft split for
+  ground-mounted PV, and capacity that cannot be built on a state's
+  potential areas is redistributed to the other states
+  `#1575 <https://github.com/openego/eGon-data/issues/1575>`_
+* Fix ``allocate_home_batteries_to_buildings`` failing with ``invalid memory
+  alloc request size`` for scenarios with many pv rooftop buildings: the
+  geometries of pv buildings are now joined in the database instead of
+  passing all building IDs as an IN-list
+  `#1571 <https://github.com/openego/eGon-data/issues/1571>`_
+* Add prosumer demand, EV demand and rooftop PV of the TYNDP 2024
+  sub-nodes to the neighbouring countries
+  `#1567 <https://github.com/openego/eGon-data/issues/1567>`_
+* Fix duplicate 220 kV bus at Lübeck Siems in ``FixEhvSubnetworks``
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Exclude the isolated Corsica bus from the foreign central buses
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Fix efficiency, ``p_nom`` and marginal cost of gas CHP links
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Fix efficiency and marginal cost of power-to-heat links
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Merge reversed foreign DC links, extendable at zero cost, into one link
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Fix district heating areas lost by exact geometry joins with heat buses
+  `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Fix the OSM download failing with ``HTTP Error 308``: update the
+  Geofabrik URLs to their new location
+  `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
 * Fix residential buildings missing from ``osm_buildings_filtered`` since
   ETHOS.BUILDA, which ding0 and eDisGo dropped together with their demand,
   heat pumps and PV rooftop: they are now added to it, and a validation
