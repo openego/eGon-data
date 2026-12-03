@@ -5,17 +5,18 @@ In this module, the functions allowing to create the H2 buses in Germany
 for eTraGo are to be found. There are three types of H2 buses in Germany,
 created by :py:func:`insert_hydrogen_buses`:
 
-* H2_grid buses: nodes of the hydrogen core network and of the NEP
-  sections with a pipeline in the scenario year,
-* H2 buses: at the other nodes of the list more than 10 km from every
-  H2_grid bus and, in reGon2037, at the CH4 buses more than 10 km from
-  every other H2 bus (for methanisation, without industrial demand),
+* H2_grid buses: at the nodes of the hydrogen core network and of the NEP
+  sections (h2_grid_nodes.csv), with or without a pipeline in the scenario
+  year,
+* H2 buses: in reGon2037, at the CH4 buses more than 10 km from every
+  H2_grid bus (for methanisation, without industrial demand),
 * H2_saltcavern buses: defined in :py:func:`insert_H2_buses_from_saltcavern`,
   these buses are located at the intersection of AC buses and
   potential for H2 saltcavern.
 
 """
 
+from pathlib import Path
 
 from geoalchemy2 import Geometry
 from scipy.spatial import cKDTree
@@ -30,11 +31,6 @@ from egon.data.datasets import load_sources_and_targets
 from egon.data.datasets.etrago_helpers import (
     finalize_bus_insertion,
     initialise_bus_insertion,
-)
-from egon.data.datasets.hydrogen_etrago.h2_grid import (
-    active_h2_grid_nodes,
-    nep_h2_nodes,
-    read_h2_grid_nodes,
 )
 
 
@@ -52,24 +48,18 @@ def insert_hydrogen_buses(scn_name):
     """
     sources, targets = load_sources_and_targets("HydrogenBusEtrago")
 
-    h2_input = read_h2_grid_nodes()
+    h2_input = pd.read_csv(
+        Path(".")
+        / "data_bundle_egon_data"
+        / "hydrogen_network"
+        / "h2_grid_nodes.csv"
+    )
     h2_input.geom = h2_input.geom.apply(
         lambda wkb_hex: loads(bytes.fromhex(wkb_hex))
     )
-
-    # only the nodes with a pipeline of the core network in the scenario year
-    active = active_h2_grid_nodes(scn_name)
-    h2_input["Ort"] = h2_input["Ort"].astype(str).str.strip()
-    h2_input = h2_input[h2_input.Ort.isin(active)]
     # places with two names and the same coordinates are one bus
     h2_input = h2_input.drop_duplicates(subset=["x", "y"]).reset_index(
         drop=True
-    )
-
-    # nodes of the sections of the hydrogen network of the NEP beyond the
-    # core network
-    h2_input = pd.concat(
-        [h2_input, nep_h2_nodes(h2_input, scn_name)], ignore_index=True
     )
 
     target_buses = {
@@ -101,64 +91,11 @@ def insert_hydrogen_buses(scn_name):
         dtype={"geom": Geometry()},
     )
 
-    # insert additional_buses at the nodes without a pipeline nearby:
+    # insert additional_buses for potential Methanisation to CH4_buses nearby:
     h2_buses = h2_buses.to_crs(epsg=32632)
-
-    h2_nodes = read_h2_grid_nodes().drop_duplicates(subset=["x", "y"])
-    h2_nodes = gpd.GeoDataFrame(
-        h2_nodes[["x", "y"]],
-        geometry=gpd.points_from_xy(h2_nodes.x, h2_nodes.y),
-        crs=4326,
-    ).to_crs(epsg=32632)
-
-    additional_H2_buses = []
-    H2_coords = np.array([(point.x, point.y) for point in h2_buses.geometry])
-    H2_tree = cKDTree(H2_coords)
-    for idx, h2_node in h2_nodes.iterrows():
-        node_coords = [h2_node["geometry"].x, h2_node["geometry"].y]
-
-        # filter nearest h2_bus
-        dist, nearest_idx = H2_tree.query(node_coords, k=1)
-        # critcical distance assumed with 10km based on former ammount of h2_buses
-        if dist > 10000:
-            # Neuen H2-Bus hinzufügen
-            additional_H2_buses.append(
-                {
-                    "scn_name": scn_name,
-                    "bus_id": None,
-                    "x": h2_node["x"],
-                    "y": h2_node["y"],
-                    "carrier": "H2",
-                    "geom": h2_node["geometry"],
-                }
-            )
-
-    if additional_H2_buses:
-        additional_H2_buses = gpd.GeoDataFrame(
-            additional_H2_buses, geometry="geom", crs=h2_nodes.crs
-        )
-    additional_H2_buses = additional_H2_buses.to_crs(epsg=4326)
-
-    additional_H2_buses["bus_id"] = db.next_etrago_id(
-        "bus", len(additional_H2_buses)
-    )
-    # Insert data to db
-    additional_H2_buses.to_postgis(
-        targets.get_table_name("hydrogen_buses"),
-        schema=targets.get_table_schema("hydrogen_buses"),
-        con=db.engine(),
-        if_exists="append",
-        dtype={"geom": Geometry()},
-    )
 
     # No CH4 buses in Germany in reGon2045
     if scn_name == "reGon2037":
-        # insert additional_buses for potential Methanisation to CH4_buses nearby
-        # (no voronoi cell, so no industrial demand, see gas_areas):
-        h2_buses = pd.concat(
-            [h2_buses, additional_H2_buses.to_crs(epsg=32632)]
-        )
-
         sql_CH4_buses = f"""
                 SELECT bus_id, x, y, ST_Transform(geom, 32632) as geom
                 FROM {targets.tables["hydrogen_buses"]}

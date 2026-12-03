@@ -193,7 +193,7 @@ def create_voronoi(scn_name, carrier):
 
     if isinstance(carrier, str):
         if carrier == "H2":
-            carriers = ["H2", "H2_grid"]
+            carriers = ["H2_grid"]
         else:
             carriers = [carrier]
     else:
@@ -212,12 +212,7 @@ def create_voronoi(scn_name, carrier):
             FROM {sources.tables["egon_etrago_bus"]}
             WHERE scn_name = '{scn_name}'
             AND country = 'DE'
-            AND carrier IN ('{carrier_strings}')
-            -- no cell (no industrial H2 demand) for the H2 buses at CH4 buses
-            AND NOT (carrier = 'H2' AND (x, y) IN (
-                SELECT x, y FROM {sources.tables["egon_etrago_bus"]}
-                WHERE scn_name = '{scn_name}' AND carrier = 'CH4'
-            ));
+            AND carrier IN ('{carrier_strings}');
         """,
     )
 
@@ -367,7 +362,7 @@ class GasAreas(Dataset):
                     "SANITY_GAS_VORONOI_H2",
                     table="grid.egon_gas_voronoi",
                     carrier="H2",
-                    bus_carriers=["H2", "H2_grid"],
+                    bus_carriers=["H2_grid"],
                 ),
             ],
         }

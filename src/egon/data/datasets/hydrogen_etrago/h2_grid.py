@@ -382,41 +382,6 @@ def select_h2_pipelines(df, sheet, scn_name, h2_bus_location):
     return df
 
 
-def active_h2_grid_nodes(scn_name):
-    """
-    Nodes of the H2 grid with at least one pipeline in the scenario
-
-    Parameters
-    ----------
-    scn_name : str
-        Name of the scenario
-
-    Returns
-    -------
-    set
-        Names ("Ort") of the active nodes
-
-    """
-    h2_bus_location = read_h2_grid_nodes()
-    h2_bus_location["Ort"] = h2_bus_location["Ort"].astype(str).str.strip()
-    Neubau, Umstellung, Erweiterung = read_h2_excel_sheets()
-
-    nodes = set()
-    for sheet, df in [
-        ("Neubau", Neubau),
-        ("Umstellung", Umstellung),
-        ("Erweiterung", Erweiterung),
-    ]:
-        df = fix_h2_grid_infrastructure(
-            select_h2_pipelines(df, sheet, scn_name, h2_bus_location)
-        )
-        df = df.dropna(subset=["Anfangspunkt_matched", "Endpunkt_matched"])
-        df = df[df["Anfangspunkt_matched"] != df["Endpunkt_matched"]]
-        nodes |= set(df["Anfangspunkt_matched"]) | set(df["Endpunkt_matched"])
-
-    return nodes
-
-
 def replace_pipeline(df, start, end, intermediate):
     """
     Method for adjusting pipelines manually by splittiing pipeline with an intermediate point.
@@ -758,80 +723,6 @@ def nep_h2_sections(scn_name):
     return sections
 
 
-def _section_points(sections):
-    """End points of NEP sections: name -> (lon, lat), first occurrence"""
-    points = {}
-    for section in sections:
-        points.setdefault(section["start"], section["start_xy"])
-        points.setdefault(section["end"], section["end_xy"])
-    return points
-
-
-def nep_h2_nodes(existing_nodes, scn_name):
-    """
-    End points of the NEP sections of a scenario that need a new bus.
-
-    Parameters
-    ----------
-    existing_nodes : pandas.DataFrame
-        Existing nodes of the H2 grid with the coordinates x and y (lon, lat)
-    scn_name : str
-        Name of the scenario
-
-    Returns
-    -------
-    pandas.DataFrame
-        Name (Ort), x, y and geom (shapely Point) of the new nodes
-    """
-    points = _section_points(nep_h2_sections(scn_name))
-    names = sorted(points)
-    if not names:
-        return pd.DataFrame(columns=["Ort", "x", "y", "geom"])
-    metric = gpd.GeoSeries(
-        [Point(points[name]) for name in names], crs=4326
-    ).to_crs(32632)
-    existing = gpd.GeoSeries(
-        gpd.points_from_xy(existing_nodes["x"], existing_nodes["y"]),
-        crs=4326,
-    ).to_crs(32632)
-    kept = [(point.x, point.y) for point in existing]
-
-    new = []
-    for name, point in zip(names, metric):
-        distance = (
-            np.hypot(*(np.array(kept) - (point.x, point.y)).T).min()
-            if kept
-            else np.inf
-        )
-        if distance > H2_NODE_SNAP_KM * 1000:
-            new.append(name)
-            kept.append((point.x, point.y))
-
-    # A new node needs a section to another node: both ends of a short
-    # section can fall on the same node (e.g. H2-1201 Strohreit-Reitmehring)
-    tree = cKDTree(np.array(kept))
-    position = dict(zip(names, np.column_stack([metric.x, metric.y])))
-    used = set()
-    for section in nep_h2_sections(scn_name):
-        _, nodes = tree.query(
-            [position[section["start"]], position[section["end"]]]
-        )
-        if nodes[0] != nodes[1]:
-            used.update(nodes)
-    first_new = len(kept) - len(new)
-    new = [name for k, name in enumerate(new) if first_new + k in used]
-
-    xy = [points[name] for name in new]
-    return pd.DataFrame(
-        {
-            "Ort": new,
-            "x": [x for x, _ in xy],
-            "y": [y for _, y in xy],
-            "geom": [Point(x, y) for x, y in xy],
-        }
-    )
-
-
 def insert_nep_h2_sections(scn_name, sources, targets):
     """
     Insert the sections of the hydrogen network of the NEP beyond the core
@@ -867,7 +758,10 @@ def insert_nep_h2_sections(scn_name, sources, targets):
 
     metric_buses = _to_metric(buses)
     tree = cKDTree(np.column_stack([metric_buses.x, metric_buses.y]))
-    points = _section_points(sections)
+    points = {}
+    for section in sections:
+        points.setdefault(section["start"], section["start_xy"])
+        points.setdefault(section["end"], section["end_xy"])
     names = sorted(points)
     metric_points = gpd.GeoSeries(
         [Point(points[name]) for name in names], crs=4326

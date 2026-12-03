@@ -873,7 +873,7 @@ class GasNetworkSupply(_GasRule):
 
     The network is split into its connected parts (buses joined by pipes).
     A CH4 part has a supply if it holds a generator or a methanation link
-    from an H2 bus with an electrolyser or on the H2 grid.
+    from an H2 part with an electrolyser or an import.
     An H2 part has a supply if it holds an electrolyser, an import or an SMR
     link from a CH4 part with a supply. A load or a consumer link (CHP,
     boiler, gas turbine, fuel cell) in a part without supply cannot be
@@ -963,14 +963,12 @@ class GasNetworkSupply(_GasRule):
             return set(bus_ids.map(part[name]).dropna())
 
         electrolysers = links[links["carrier"] == "power_to_H2"]
-        h2_with_source = set(electrolysers["bus1"]) | set(
-            buses.loc[
-                buses["carrier"].isin(["H2_grid", "H2_saltcavern"]), "bus0"
-            ]
+        h2_with_source = parts_of(electrolysers["bus1"], "H2") | parts_of(
+            generators["bus0"], "H2"
         )
         methanation = links[
             (links["carrier"] == "H2_to_CH4")
-            & links["bus0"].isin(h2_with_source)
+            & links["bus0"].map(part["H2"]).isin(h2_with_source)
         ]
         supplied = {
             "CH4": parts_of(generators["bus0"], "CH4")
@@ -980,11 +978,7 @@ class GasNetworkSupply(_GasRule):
             (links["carrier"] == "CH4_to_H2")
             & links["bus0"].map(part["CH4"]).isin(supplied["CH4"])
         ]
-        supplied["H2"] = (
-            parts_of(electrolysers["bus1"], "H2")
-            | parts_of(generators["bus0"], "H2")
-            | parts_of(smr["bus1"], "H2")
-        )
+        supplied["H2"] = h2_with_source | parts_of(smr["bus1"], "H2")
 
         name = self.params["network"]
         all_parts = set(part[name].values())

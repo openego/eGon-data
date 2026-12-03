@@ -51,12 +51,12 @@ The spatial distribution differs by carrier:
   the industry; 2037: projects with at least the status "Entwurfsplanung",
   2045: all projects; some states are grouped in the survey). Within a state
   the regions keep their shares of the FfE data. The regions are then
-  assigned to the ``H2_grid`` or ``H2`` bus of their Voronoi area. Only
-  nodes of the node list of the hydrogen network have a Voronoi area:
-  ``H2_grid`` buses have a pipeline in the scenario year, ``H2`` buses are
-  nodes without one (see the gas grid section; the ``H2`` buses at CH4 buses
-  get no demand). Hydrogen demand at an ``H2`` bus is supplied locally (see
-  electrolysis in the gas supply section).
+  assigned to the ``H2_grid`` bus of their Voronoi area. The ``H2_grid``
+  buses are the nodes of the node list of the hydrogen network, with or
+  without a pipeline in the scenario year (see the gas grid section); the
+  ``H2`` buses at CH4 buses have no Voronoi area and get no demand.
+  Hydrogen demand at an ``H2_grid`` bus without a pipeline is supplied
+  locally (see electrolysis in the gas supply section).
 
 The market survey gives values per year until 2035; the shares per federal
 state of all its uses in the model (industrial demand, storage, other

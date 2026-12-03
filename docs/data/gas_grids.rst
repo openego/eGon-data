@@ -1,7 +1,7 @@
 In the gas sector, only the transport grids are represented: the methane
 (CH4) transmission grid and the hydrogen (H2) core network. Both are modeled
-as PyPSA *links* between *buses* of the carriers ``CH4``, ``H2_grid`` and
-``H2``, with a fixed capacity and without losses. The target scenarios follow
+as PyPSA *links* between *buses* of the carriers ``CH4`` and ``H2_grid``, with a
+fixed capacity and without losses. The target scenarios follow
 the official network planning: the Netzentwicklungsplan Gas und Wasserstoff
 2025 [NEP_GasH2_2025]_ has priority, and it refines the approved hydrogen
 core network (Wasserstoff-Kernnetz) of the FNB Gas [Kernnetz]_.
@@ -117,36 +117,40 @@ diameter fitted to these two points. Where the lists give no DN or DP, DN
 
 **Nodes.** The end points of the pipelines are named places, located with
 the node list ``hydrogen_network/h2_grid_nodes.csv`` of the data bundle. The
-list is extended by the places of the Kernnetz lists and of the NEP sections
-(see below) that it lacked: the coordinates of the municipality or of the
-site (OpenStreetMap); a different spelling of a listed place (e.g. "Legden"
-for "Ledgen") or a place whose Kernnetz node is listed ("Gernsheim" for
-"Gernsheim-Süd") gets the coordinates of that node. The list also locates the
+list holds the end points of the Kernnetz lists of 10 December 2024, the
+end points of the NEP measures and sections of scenario 2 (see below), the
+intermediate nodes of split pipelines, the border points of the NEP and the
 sites of the hydrogen imports and of the LNG terminals (see the gas supply
-section). Only nodes with a
-pipeline in the scenario year become ``H2_grid`` buses, and places with two
+section). Places that the node list of eGon-data lacked are located at the
+coordinates of the municipality or of the site (OpenStreetMap); a different
+spelling of a listed place (e.g. "Legden" for "Ledgen") or a place whose node
+is already listed ("Gernsheim" for "Gernsheim-Süd", "Steinfeld" for
+"Schlootdamm/Steinfeld", "Berlin-Lichterfelde" for "Osdorfer Straße") gets
+the coordinates of that node; "Burghausen" and "Willstätt" get those of the
+neighbouring Kernnetz nodes "Lengthal" and "Eckartsweier", and the LNG
+terminal "Mukran" those of "Lubmin", where its connecting pipeline joins the
+transmission grid. Every place of the list is an ``H2_grid`` bus in both target
+scenarios, with or without a pipeline in the scenario year; places with two
 names but the same coordinates (e.g. "Hittistetten" and "Hittistetten
-(Senden)") are one bus. Some pipelines are split at intermediate nodes following the detailed
+(Senden)") are one bus. An ``H2_grid`` bus without a pipeline is supplied
+locally (see electrolysis in the gas supply section). Some pipelines are split at intermediate nodes following the detailed
 map of the FNB Gas; length and investment of a split pipeline are shared
 between its parts in proportion to their straight distance.
 
 **Isolated parts.** Some parts of the network are not connected to the rest
-by any pipeline of the lists, because the lists name the places coarsely
-(e.g. Hamburg Süd/Mitte/Ost, Moosburg, Amelsbüren/Rinkerode/Uentrop,
-Perl/Besch). They are approved pipelines as well, so each of them is
-connected by a straight pipeline from its bus closest to the rest of the
-network to the nearest bus there, with the capacity of its largest pipeline
-and the commissioning year of its first one (assumption). Parts that a
-neighbouring country can supply (e.g. Freiburg via Fessenheim) keep that
-connection only; a cross-border point for exports only does not count. The
-same applies to measures of the NEP whose connection to the network the NEP
-does not name (e.g. Dernbach-Bendorf, Weißenhorn).
-
-**Known limitation.** Pipelines whose start and end are the same named place
-can not be placed and are not inserted, mostly the pipelines of Gasnetz
-Hamburg within "Hamburg Süd" and "Hamburg Mitte". The Hamburg network is
-represented by the pipelines Hamburg Süd - Mitte - Ost and its connection to
-the rest of the network.
+by any placed pipeline. Every named place is located on its own, and a part
+stays apart when the NEP names the end of a measure by a place that is not a
+node of the Kernnetz lists (e.g. "Bochum-Westpark" next to "Bochum",
+"Oberpframmern" next to "Wolfersberg"), when the connecting pipelines lie
+within one place (Gasnetz Hamburg, see "Hydrogen measures not placed"), or
+when neither the lists nor the NEP name the connection of a measure (e.g.
+Perl-Besch, Dernbach-Bendorf, Weißenhorn). They are planned pipelines as
+well, so each of these parts is connected by a straight pipeline from its bus
+closest to the rest of the network to the nearest bus there, with the
+capacity of its largest pipeline and the commissioning year of its first one
+(assumption). Parts that a neighbouring country can supply (e.g. Freiburg via
+Fessenheim) keep that connection only; a cross-border point for exports only
+does not count.
 
 **Hydrogen measures of the NEP up to 2037.** The NEP adds measures beyond
 the Kernnetz (Anlage 3 of [NEP_GasH2_2025]_). Used are the ones of the
@@ -166,12 +170,11 @@ measures, so they are assumed:
   otherwise the median of the conversions of Anhang 6 (DN 600 / 70 bar from
   15 km, DN 400 / 70 bar below).
 
-Measures within one place and "Isarschiene Ost/West" (no end points
-published) are not placed.
+Measures within one place and measures without published end points are
+not placed (see "Hydrogen measures not placed").
 
 **Placing the NEP sections.** A section of the NEP becomes a link between
-the ``H2_grid`` buses nearest to its end points; an end point more than 5 km
-from every node of the network gets its own ``H2_grid`` bus. A section whose
+the ``H2_grid`` buses of its end points. A section whose
 end points fall on the same bus lies within one node and is not inserted,
 nor is a section whose buses are more than twice its length (plus 5 km)
 apart. Like the Kernnetz pipelines, the sections are given (not extendable);
@@ -185,16 +188,65 @@ scenario 2, ``NEP_SCENARIO_2045`` in
 that are not part of the network 2045 of scenario 2 are removed, and the
 Delta-Rhine-Corridor gets the diameter of scenario 2 (Tabelle 37).
 
-**Other H2 buses.** ``H2`` buses are created at the other nodes of the node
-list (without a pipeline in the scenario year) that are more than 10 km from
-every ``H2_grid`` bus; they carry the industrial hydrogen demand far from the
-network (see the gas demand section) and local electrolysis. In reGon2037,
-``H2`` buses are also created at the CH4 buses that are more than 10 km from
-every other hydrogen bus, to couple these CH4 nodes to the hydrogen sector
+**Other H2 buses.** In reGon2037, ``H2`` buses are created at the CH4
+buses that are more than 10 km from every ``H2_grid`` bus, to couple these CH4 nodes to the hydrogen sector
 (methanation, SMR, local electrolysis); they have no Voronoi area and get no
 industrial hydrogen demand. ``H2_saltcavern``
 buses represent the salt cavern storage potential and are connected to the
 nearest ``H2_grid`` bus (see the gas stores section).
+
+Hydrogen measures not placed
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The hydrogen grid is built between the named places of the node list, one
+bus per place. A measure whose two end points are one node, or which has no
+published end points, is not a link between two buses and is not inserted:
+
+.. list-table:: Hydrogen measures not inserted
+   :widths: 48 32 20
+   :header-rows: 1
+
+   * - Measures
+     - Reason
+     - Scenarios
+   * - Kernnetz lists: KLN066-01 Milzau - Milzau 1, KLN085-01 Amelsbüren
+       Kanalkreuzung Nord - Süd, KLN101-01 Leuna Süd - Leuna Süd 1,
+       KLU102-01 Wedringen - Wedringen, AND026-01 and AND027-01 Esslingen,
+       AND029-01 Altbach, AND030-01 to AND040-01 Hamburg Süd, AND042-01 to
+       AND044-01 Hamburg Mitte, AND113-01 Merkenich - Merkenich (Rhein)
+     - start and end are the same place, or two names of one node
+     - reGon2037, reGon2045
+   * - NEP Anlage 3: H2-1213 Brunen 1 - Brunen 2, H2-1220 Alsdorf, H2-202
+       Jettingen-Scheppach, H2-204 and H2-207 Moosburg, H2-212 Weißenhorn,
+       H2-225 Bendorf - Bendorf Süd, H2-247 Neuss
+     - within one place
+     - reGon2037, reGon2045
+   * - NEP Anlage 3: H2-214 and H2-215 (Isarschiene Ost and West)
+     - no end points published
+     - reGon2037, reGon2045
+   * - NEP Anhang 6: A6-37 Epe, A6-45 and A6-50 Finsing, A6-51 Gernsheim,
+       A6-55 Herne, A6-77 Gröben, A6-84, A6-85 and A6-124 Ochtrup, A6-102
+       Büttgen, A6-133 and A6-134 Ueldener Haar, A6-152 Olpe, A6-158
+       Biemenhorst, A6-159 Hövel, A6-186 Wilhelmshaven
+     - within one place
+     - reGon2045
+   * - NEP Anhang 6: A6-149 (Isarschiene Ost)
+     - no end points published
+     - reGon2045
+   * - NEP Anhang 6: A6-31 Burghausen - Schnaitsee (4.1 km), A6-109
+       Fröndenberg - Holzwickede (2.0 km), A6-165 Broichweiden - Stolberg
+       (0.1 km), A6-192 Marl - Oer Erkenschwick (0.7 km)
+     - the nodes of the two places are more than twice the length of the
+       section plus 5 km apart: the section lies at one of the places
+     - reGon2045
+
+Where such a measure is the only pipeline of a place, the place is an
+``H2_grid`` bus without a pipeline (e.g. Büttgen and Fröndenberg in
+reGon2045). The Hamburg network is represented by the pipelines
+Hamburg Süd - Mitte - Ost and its connection to the rest of the network (see
+"Isolated parts"). Compressor stations of the Kernnetz lists (KVS000-01, KVS003-01,
+KVS007-01, AND119-01) and of the NEP (H2-2114, H2-2116, H2-2119, H2-2152,
+H2-3201) are not modeled.
 
 Grids abroad and cross-border capacities
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

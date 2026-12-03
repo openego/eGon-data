@@ -457,8 +457,8 @@ class HydrogenGridEtrago(Dataset):
                     measure=("sum", "length"),
                     expected={
                         "status2024": 0,
-                        "reGon2037": 10574.011,
-                        "reGon2045": 18124.084,
+                        "reGon2037": 10636.023,
+                        "reGon2045": 18275.090,
                     },
                 ),
                 # Pipes of the core network are commissioned by the

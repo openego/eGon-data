@@ -116,9 +116,9 @@ Electrolysis, fuel cells and their co-products
 
 **Electrolysis** (``power_to_H2``) is an extendable *link* from an AC bus
 (substation of the HV/MV or EHV level) to an ``H2_grid`` or ``H2`` bus. The
-candidates are the substations near a pipeline or an ``H2`` bus (buffers of
-10 km around HV/MV and 20 km around EHV substations that overlap the buffer of
-5 km or 20 km around the pipeline or bus); a substation is linked to the
+candidates are the substations near a pipeline or a hydrogen bus without
+one (buffers of 10 km around HV/MV and 20 km around EHV substations that
+overlap the buffer of 5 km or 20 km around the pipeline or bus); a substation is linked to the
 nearer end of the closest pipeline. Each link is limited by its connection
 level (120 MW at HV/MV, 5000 MW at EHV substations), so the optimisation
 decides where the electrolysers are built.
@@ -134,8 +134,8 @@ scenario B of the NEP Strom. The efficiency (lower heating value) comes from
 the NEP Strom for 2037 and from the literature for 2045, the costs from the
 technology data of the Danish Energy Agency for renewable fuels [DEA_RF]_.
 
-``H2`` buses with industrial hydrogen demand that no pipeline reaches and that
-have no electrolyser candidate (see the gas demand section) get an
+``H2_grid`` buses with industrial hydrogen demand that no pipeline reaches and
+that have no electrolyser candidate (see the gas demand section) get an
 electrolyser at the nearest substation. It counts towards the NEP Strom
 capacity of the federal state.
 
