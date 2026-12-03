@@ -54,17 +54,23 @@ def hts_to_etrago(scenario):
             )
 
         elif carrier == "rural_heat":
-            # interlinking heat_bus_id and mv_grid bus_id
+            # interlinking heat_bus_id and mv_grid bus_id. The heat buses
+            # are placed at the centroid of the mv grid district, but their
+            # coordinates can differ in the last digits, so a tolerance is
+            # used instead of an exact match.
             bus_sub = db.select_dataframe(f"""
-                 SELECT 
+                 SELECT
                      {sources.tables["heat_buses"]}.bus_id as heat_bus_id,
                      {sources.tables["egon_mv_grid_district"]}.bus_id as bus_id
                 FROM {sources.tables["heat_buses"]}
                 JOIN {sources.tables["egon_mv_grid_district"]}
-                ON ST_Transform(
+                ON ST_DWithin(
+                    ST_Transform(
                         ST_Centroid({sources.tables["egon_mv_grid_district"]}.geom),
                         4326
-                    ) = {sources.tables["heat_buses"]}.geom
+                    ),
+                    {sources.tables["heat_buses"]}.geom,
+                    0.00000001)
                  WHERE carrier = '{carrier}'
                  AND scn_name = '{scenario}'
                  """)
