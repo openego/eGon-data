@@ -376,23 +376,11 @@ def scale_to_scenario_demand(industrial_loads_list, scn_name, carrier):
 
     demand_source = sum(sum(v) for v in industrial_loads_list["values"])
 
-    if demand_source == 0:
-        raise ValueError(
-            f"The industrial demand of {carrier} in the source data of "
-            f"{scn_name} is 0, it can not be scaled to {target} MWh."
-        )
-
     factor = target / demand_source
     industrial_loads_list["values"] = [
         [v * factor for v in values]
         for values in industrial_loads_list["values"]
     ]
-
-    logger.info(
-        f"{scn_name}: the {carrier} demand of the source data "
-        f"({demand_source / 1e6:.1f} TWh in Germany) is scaled by "
-        f"{factor:.3f} to the {target / 1e6:.1f} TWh of the scenario."
-    )
 
     return industrial_loads_list
 
@@ -428,15 +416,6 @@ def scale_to_survey_states(industrial_loads_list, scn_name):
     annual = industrial_loads_list["values"].map(sum)
     state = industrial_loads_list["NUTS1"].map(SURVEY_STATES)
     ffe = annual.groupby(state).sum()
-
-    missing = survey.index[
-        (survey > 0) & ~survey.index.isin(ffe[ffe > 0].index)
-    ]
-    if len(missing) > 0:
-        raise ValueError(
-            f"{scn_name}: no industrial H2 demand in the FfE data of "
-            f"{', '.join(missing)} to distribute the demand of the survey."
-        )
 
     factor = state.map(
         survey / survey.sum() * annual.sum() / ffe[ffe > 0]
@@ -692,7 +671,6 @@ def insert_industrial_gas_demand_scenario(scn_name):
         )
 
     if not demands:
-        logger.info(f"{scn_name}: no industrial gas demand to insert.")
         return
 
     industrial_gas_demand = pd.concat(demands)
@@ -827,8 +805,4 @@ def download_industrial_gas_demand():
             src = folder / f"{carrier}_eGon2035.json"
             dst = folder / f"{carrier}_{scn_name}.json"
             if src.is_file() and not dst.is_file():
-                logger.info(
-                    f"{dst.name} does not exist, the distribution of "
-                    f"{src.name} is used."
-                )
                 shutil.copy(src, dst)

@@ -69,8 +69,7 @@ diameter of the pipelines with the classification of [Kunz]_. The length of
 the links is given in km.
 
 **Status quo (status2024).** Germany is one CH4 bus without pipelines. It is
-supplied by a slack generator bounded by the domestic production over the
-year (see the gas supply section).
+supplied by a slack generator (see the gas supply section).
 
 **Pipelines converted to hydrogen (reGon2037).** The methane grid keeps the
 pipelines that the Kernnetz lists of the FNB Gas and the NEP convert to
@@ -125,7 +124,8 @@ section). Places that the node list of eGon-data lacked are located at the
 coordinates of the municipality or of the site (OpenStreetMap); a different
 spelling of a listed place (e.g. "Legden" for "Ledgen") or a place whose node
 is already listed ("Gernsheim" for "Gernsheim-Süd", "Steinfeld" for
-"Schlootdamm/Steinfeld", "Berlin-Lichterfelde" for "Osdorfer Straße") gets
+"Schlootdamm/Steinfeld", "Berlin-Lichterfelde" for "Osdorfer Straße",
+"Hallendorf" for "Salzgitter", where the Kernnetz pipeline from Peine ends) gets
 the coordinates of that node; "Burghausen" and "Willstätt" get those of the
 neighbouring Kernnetz nodes "Lengthal" and "Eckartsweier", and the LNG
 terminal "Mukran" those of "Lubmin", where its connecting pipeline joins the
@@ -256,9 +256,14 @@ BE, CH, CZ, DK, FR, GB, LU, NL, NO, PL, SE; RU is optional). The
 cross-border capacities of the methane grid come from the TYNDP 2024 of
 ENTSOG, Annex C1 "Natural Gas Infrastructure Capacities" [TYNDP2024_gas]_
 (cross-border points, level "ADVANCED", interpolated between 2030, 2040 and
-2050 to the year of the scenario). The capacity of a border is distributed
-evenly over the pipelines crossing it; in reGon2045 no pipeline crosses the
-German border.
+2050 to the year of the scenario). Annex C1 gives the capacity per
+direction; its nodes of single pipelines (BBL, Yamal, Interconnector) count to
+their country. Each border has the larger capacity of its two directions and
+is limited to each of them by ``p_max_pu`` and ``p_min_pu``, as the hydrogen
+border links. The capacity of a border is distributed evenly over the
+pipelines crossing it; in reGon2045 no pipeline crosses the German border.
+The borders DK-SE and AT-CH, which Annex C1 does not list, have the same
+capacity in both directions from SciGRID_gas.
 
 The hydrogen grid is connected abroad at the cross-border points (GÜP) of
 the NEP [NEP_GasH2_2025]_, each by one link from the ``H2_grid`` bus at the

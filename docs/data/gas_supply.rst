@@ -10,9 +10,9 @@ gas parameter ``max_gas_generation_overtheyear``.
 
 * *Natural gas*: the extraction sites of SciGRID_gas [SciGRID_gas]_. The
   production over the year is the scenario parameter: the domestic production
-  of 2024 in status2024, the domestic production of the approved Szenariorahmen
-  of the NEP Gas und Wasserstoff 2025 [SR_GasH2_2025]_ in reGon2037, and none
-  in reGon2045 (phase-out of natural gas). This production at full load is the
+  of the approved Szenariorahmen of the NEP Gas und Wasserstoff 2025
+  [SR_GasH2_2025]_ in reGon2037 and none in reGon2045 (phase-out of natural
+  gas). This production at full load is the
   capacity, shared over the sites by their maximal supply in SciGRID_gas.
 * *Biomethane*: the plants feeding into the gas grid of the Einspeiseatlas of
   the dena, version of 9 October 2025 [Einspeiseatlas2025]_ (plants in
@@ -20,13 +20,15 @@ gas parameter ``max_gas_generation_overtheyear``.
   feed-in capacity. The fleet is the same in all scenarios: the NEP Gas und
   Wasserstoff gives no path of the biomethane capacity (Tabelle 19 only gives
   the combined feed-in of production and biomethane into the transmission
-  grid). The production over the year is the feed-in of 2024 (BNetzA
-  monitoring report 2025) in status2024 and, as a conservative floor, the
-  feed-in of 2025 in reGon2037. reGon2045 has no methane system in Germany
+  grid). The production over the year is the feed-in of 2025 in reGon2037.
+  reGon2045 has no methane system in Germany
   (see the gas grid section), so no natural gas, biomethane or LNG supply.
 * *LNG terminals*: the planned terminals of the approved Szenariorahmen of the
   NEP Gas und Wasserstoff 2025 [SR_GasH2_2025]_ (capacity per cluster
-  Wilhelmshaven, Unterelbe and Ostsee, shared equally by its terminals). They
+  Wilhelmshaven, Unterelbe and Ostsee, shared equally by its terminals;
+  Rostock has the reduced capacity of the NEP Gas und Wasserstoff
+  [NEP_GasH2_2025]_, p. 177, and the rest of the Ostsee cluster is shared by
+  Lubmin and Mukran). They
   feed in with the share of their capacity that the NEP Gas und Wasserstoff
   uses in its peak load case [NEP_GasH2_2025]_ (Tabelle 19): half of it in 2037
   (scenario 2), all of it in 2030 (scenario 4), linear in between, and none in
@@ -34,7 +36,8 @@ gas parameter ``max_gas_generation_overtheyear``.
   neighbouring countries (natural gas plus 30 %), so they are used when the
   pipelines are full, and they are not limited over the year.
 * *Status quo*: the only CH4 bus of Germany gets one slack generator at the
-  marginal cost of natural gas, bounded by the production over the year.
+  marginal cost of natural gas. It stands for the whole supply of Germany
+  (production and imports) and has no limit over the year.
 
 The marginal cost of natural gas is the gas price plus the CO2 costs, as the
 price formula of the NEP Strom [NEP2025]_ (Tabelle 9). Biomethane has its own
@@ -51,13 +54,17 @@ from the TYNDP 2024 of ENTSOG [TYNDP2024_gas]_:
   (conventional, biomethane, synthetic methane) and imports from outside the
   modelled area (e.g. Norway), scenario "NT+ Reference" (the scenario
   "Distributed Energy" was not simulated in Annex E), infrastructure level
-  "ADVANCED"; peak and mean of the monthly values give the capacity and the
-  production over the year, interpolated to the year of the scenario
+  "ADVANCED"; peak and mean of the monthly values (summed over the supplies
+  of a country) give the capacity and the production over the year
+  (``e_nom_max``), interpolated to the year of the scenario
   (extrapolated from 2030 and 2040 for 2045, not below zero). Synthetic
   methane is priced like natural gas.
-* Annex C1, sheet "LNG": LNG import capacities, level "ADVANCED".
+* Annex C1, sheet "LNG": LNG import capacities, level "ADVANCED",
+  interpolated in the same way. They are a second generator per country,
+  priced like the LNG terminals in Germany and not limited over the year.
 
-The sources are blended into one marginal cost per country, RU excluded.
+The production of a country has one marginal cost, blended from natural gas
+and biomethane by their production over the year. RU is excluded.
 
 Hydrogen imports
 ~~~~~~~~~~~~~~~~
@@ -67,7 +74,8 @@ own, so the imports are modeled as ``H2`` generators with a fixed capacity:
 
 * *Border points*: at the bus of each country, with the entry capacity of its
   border points in scenario 2 of the NEP Gas und Wasserstoff 2025
-  [NEP_GasH2_2025]_.
+  [NEP_GasH2_2025]_: Tabelle 22 in 2037, including the additional entry of
+  the load case "Dunkelflaute", and Tabelle 36 in 2045.
 * *Converted LNG terminals* (reGon2045): at the ``H2_grid`` buses of
   Wilhelmshaven, Stade and Brunsbüttel, with their entry capacity of
   Tabelle 36.
@@ -88,14 +96,86 @@ derived from the natural gas price and the CO2 cost ([NEP2025]_ Tabelle 9).
 The approval of the Szenariorahmen and the NEP only give capacities, so the
 imports over the year are limited to the hydrogen imports of the draft
 Szenariorahmen of July 2024 ("Fokus Strom", T45-Strom*, numbered scenario 1
-there; Tab. 3). As for the methane supply abroad, the limit is the
-``e_nom_max`` of each generator: the total (gas parameter
-``max_H2_import_overtheyear``) is shared over the generators by their
-capacity. The domestic production of hydrogen is modeled by links, so the H2
+there; Tab. 3). The limit is one total for all H2 import generators, the gas
+parameter ``max_H2_import_overtheyear``, as ``max_gas_generation_overtheyear``
+for the domestic methane supply; the generators have no ``e_nom_max``. The
+domestic production of hydrogen is modeled by links, so the H2
 generators are exactly the imports.
 
 The implementation is detailed in :py:func:`insert_h2_imports
 <egon.data.datasets.hydrogen_etrago.h2_grid.insert_h2_imports>`.
+
+Entry and exit capacities of the NEP Gas und Wasserstoff
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The NEP Gas und Wasserstoff 2025 [NEP_GasH2_2025]_ balances the entry
+(Einspeisung) and exit (Ausspeisung) capacities of each load case. The reGon
+scenarios use the capacities of scenario 2 as upper bounds of components, not
+as flows; eTraGo decides the dispatch. Methane is only modeled in reGon2037.
+The hydrogen values are converted to the lower heating value. The values are
+in ``parameters.py`` and in the workbook ``NEP_Gas_H2_2025_tables.xlsx`` of
+the data bundle.
+
+.. list-table:: Entry and exit of the NEP Gas und Wasserstoff
+   :widths: 24 26 50
+   :header-rows: 1
+
+   * - Entry or exit
+     - Source in the NEP
+     - Representation in the model
+   * - H2 entry at the border points
+     - Tabelle 22 (2037, including the additional entry of the load case
+       "Dunkelflaute"), Tabelle 36 (2045)
+     - ``H2`` generator at the hydrogen bus of the country and ``p_min_pu``
+       of the border link (see the gas grid section)
+   * - H2 exit at the border points
+     - Tabelle 31 (2037, transit test), Tabelle 36 (2045)
+     - ``p_max_pu`` of the border link; no hydrogen sink abroad
+   * - H2 entry of the converted LNG terminals
+     - Tabelle 36 (2045)
+     - ``H2`` generators at the ``H2_grid`` buses of the terminals
+   * - H2 entry of other imports (LH2 and derivatives)
+     - Tabellen 21 and 35
+     - ``H2`` generators at one site per federal state
+   * - H2 entry from storage
+     - Tabellen 21 and 35, p. 110 (additional entry of the load case
+       "Dunkelflaute")
+     - one limit for the sum of the extendable links of the
+       ``H2_saltcavern`` buses, gas parameter ``max_H2_storage_withdrawal``
+       (see the gas stores section)
+   * - H2 exit to storage
+     - Tabellen 20 and 34
+     - ``p_max_pu`` of the same links: ratio of the exit to the entry
+   * - H2 entry from electrolysis
+     - Tabellen 21 and 35
+     - not used: the electrolysers follow the NEP Strom (see below)
+   * - H2 exit to power plants
+     - Tabellen 20 and 34
+     - not used: the hydrogen power plants follow the NEP Strom (see below)
+   * - H2 exit to industry
+     - Tabellen 20 and 34
+     - not a capacity: ``H2_for_industry`` loads with the demand over the
+       year (see the gas demand section)
+   * - CH4 entry from storage
+     - Tabelle 19
+     - not a rate: the working gas volume of the ``CH4`` stores is scaled
+       with it (see the gas stores section)
+   * - CH4 entry of the LNG terminals
+     - Tabelle 19 (share of the capacity), p. 177 (Rostock)
+     - ``CH4`` generators at the terminals (see above)
+   * - CH4 entry of production and biomethane
+     - Tabelle 19; Tabelle 3 (domestic production)
+     - natural gas: ``CH4`` generators with the domestic production as
+       capacity; biomethane: the plants of the Einspeiseatlas (see above)
+   * - CH4 entry and exit at the border points
+     - Tabellen 18 and 19 (one sum for all border points)
+     - not used: border links with the capacities per direction of the
+       TYNDP 2024 (see the gas grid section)
+   * - CH4 exit to power plants, industry and distribution
+     - Tabellen 18 and 19
+     - not a capacity: ``CH4_for_industry`` loads with the demand over the
+       year; power plants and heat supply are links of the electricity and
+       heat sectors
 
 Methanation and SMR
 ~~~~~~~~~~~~~~~~~~~

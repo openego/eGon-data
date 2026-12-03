@@ -325,44 +325,6 @@ def nep_h2_lng_terminals():
 NEP_H2_HHV_PER_LHV = 1.18
 
 
-def nep_h2_storage():
-    """
-    H2 storage of scenario 2 (Tabellen 20, 21, 34 and 35)
-
-    Returns
-    -------
-    dict
-        (withdrawal, injection) in GWh/h (Brennwert) per year
-
-    """
-    return {
-        year: (withdrawal, injection)
-        for year, withdrawal, injection in _rows(
-            "Speicher_Importe_H2",
-            ["year", "storage_withdrawal", "storage_injection"],
-        )
-    }
-
-
-def nep_h2_storage_dunkelflaute():
-    """
-    Additional H2 withdrawal of scenario 2 in the load case "Dunkelflaute"
-    and the federal states of its four storage sites (p. 110)
-
-    Returns
-    -------
-    dict
-        (withdrawal in GWh/h (Brennwert), list of states) per year
-
-    """
-    return {
-        year: (withdrawal, states.split(", "))
-        for year, withdrawal, states in _rows(
-            "Dunkelflaute_H2", ["year", "withdrawal", "states"]
-        )
-    }
-
-
 # Project status of the market survey counted for 2037 (from the design
 # planning on); 2045 counts all projects
 SURVEY_STATUS_2037 = (
@@ -434,20 +396,6 @@ def nep_h2_industry_projects():
     return _survey_projects(
         "Ausspeisung", "Ausspeisemenge H2 in MWh", "Industrie"
     )
-
-
-def nep_h2_storage_projects():
-    """
-    H2 storage projects of the market survey per federal state [MW,
-    Brennwert] (Szenariorahmen Anlage 2, category "Speicher")
-
-    Returns
-    -------
-    dict
-        Capacity per federal state, for 2037 and 2045
-
-    """
-    return _survey_projects("Speicher")
 
 
 def nep_h2_other_imports():

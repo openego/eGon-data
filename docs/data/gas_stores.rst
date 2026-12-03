@@ -54,21 +54,17 @@ the German caverns with hydrogen to that with natural gas, both on the lower
 heating value ([INES2022]_, Tabelle 44). It shares the link to the grid with
 the potential of new caverns at that bus (see below).
 
-The link to the grid is extendable up to the storage capacity of scenario 2 of
-the NEP Gas und Wasserstoff 2025 [NEP_GasH2_2025]_ (Tabellen 20, 21, 34 and
-35): the withdrawal, including the additional withdrawal of the load case
-"Dunkelflaute", on the lower heating value. The withdrawal is shared over the
-federal states like the storage projects of the market survey of the
-Szenariorahmen [SR_GasH2_2025_Annexes]_ (projects with at least the status
-"Entwurfsplanung" in 2037, all projects in 2045); the additional withdrawal
-of 2037, which the NEP assigns to four storage sites, goes equally to their
-four states. The shares of the states without salt structures (e.g. Bavaria,
-Hesse) go to the others. Within a state it is
-shared by the hydrogen volume at each ``H2_saltcavern`` bus: the potential of
-new caverns plus the converted methane caverns. The injection is limited
-to its ratio to the withdrawal in the NEP (``p_max_pu``). The NEP gives no
-working gas volume, so beyond the converted caverns the volume of the stores
-is left to the optimisation within the potential.
+The link to the grid is extendable from zero, without a limit of its own, at
+the cost of a hydrogen pipeline of its length [technoData]_. The withdrawal
+of all links together is limited to the storage capacity of
+scenario 2 of the NEP Gas und Wasserstoff 2025 [NEP_GasH2_2025]_ (Tabellen 20,
+21, 34 and 35), including the additional withdrawal of the load case
+"Dunkelflaute", on the lower heating value: the gas parameter
+``max_H2_storage_withdrawal``, one limit for Germany. The injection of each
+link is limited to the ratio of injection to withdrawal in the NEP
+(``p_max_pu``). The NEP gives no working gas volume, so beyond the converted
+caverns the volume of the stores is left to the optimisation within the
+potential.
 
 The implementation is detailed in :py:mod:`hydrogen_etrago.storage
 <egon.data.datasets.hydrogen_etrago.storage>`.

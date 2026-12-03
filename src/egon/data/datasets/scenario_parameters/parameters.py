@@ -1269,10 +1269,17 @@ def gas(scenario):
             "biogas": 12_300_000,  # [MWh] biomethane feed-in 2025, used as conservative floor (no figure set for 2037); source: dena Einspeiseatlas 2025
         }
 
-        # Max hydrogen imports over the year (e_nom_max of the H2 generators)
+        # Max hydrogen imports over the year (one limit for all H2 generators)
         parameters["max_H2_import_overtheyear"] = 23_000_000  # [MWh]
         # 21 % of the H2 demand; draft Szenariorahmen Gas/H2 2025 (1 July
-        # 2024), Tab. 3, p. 12, scenario 1 (T45-Strom*)
+        # 2024), Tab. 3, p. 12, T45-Strom* (approved as scenario 2)
+
+        # H2 storage withdrawal (one limit for all H2_saltcavern links) and
+        # injection, GWh/h HHV / 1.18 = MW LHV
+        parameters["max_H2_storage_withdrawal"] = 38.4 * 1000 / 1.18  # [MW]
+        parameters["max_H2_storage_injection"] = 26 * 1000 / 1.18  # [MW]
+        # 36 + 2.4 in the load case "Dunkelflaute"; NEP Gas/H2 2025 (June
+        # 2026), Tab. 20/21, pp. 108-110, scenario 2
 
         # Working gas volume of the German methane stores
         parameters["CH4_storage_capacity"] = 133_250_000  # [MWh]
@@ -1402,10 +1409,16 @@ def gas(scenario):
             "biogas": 0,  # [MWh] no biomethane feed-in (no methane grid)
         }
 
-        # Max hydrogen imports over the year (e_nom_max of the H2 generators)
+        # Max hydrogen imports over the year (one limit for all H2 generators)
         parameters["max_H2_import_overtheyear"] = 216_000_000  # [MWh]
         # 58 % of the H2 demand; draft Szenariorahmen Gas/H2 2025 (1 July
-        # 2024), Tab. 3, p. 12, scenario 1 (T45-Strom*)
+        # 2024), Tab. 3, p. 12, T45-Strom* (approved as scenario 2)
+
+        # H2 storage withdrawal (one limit for all H2_saltcavern links) and
+        # injection, GWh/h HHV / 1.18 = MW LHV
+        parameters["max_H2_storage_withdrawal"] = 53 * 1000 / 1.18  # [MW]
+        parameters["max_H2_storage_injection"] = 38 * 1000 / 1.18  # [MW]
+        # NEP Gas/H2 2025 (June 2026), Tab. 34/35, pp. 139-141, scenario 2
 
         # Working gas volume of the German methane stores
         parameters["CH4_storage_capacity"] = 0  # [MWh]
@@ -1433,19 +1446,13 @@ def gas(scenario):
             + global_settings(scenario)["co2_costs"]
             * global_settings(scenario)["co2_emissions"]["gas"],
             "OCGT": read_costs(costs, "OCGT", "VOM"),
-            "biogas": 94,  # [EUR/MWh_th] short-term biomethane prices 2024 (85-103 EUR/MWh, midpoint); source: dena Biomethan 2025; also the price of the biogas share of the foreign supply (gas_neighbours)
+            "biogas": global_settings(scenario)["fuel_costs"]["gas"],
             "chp_gas": read_costs(costs, "central gas CHP", "VOM"),
         }
         # Insert efficiencies in p.u.
         parameters["efficiency"] = {
             "OCGT": read_costs(costs, "OCGT", "efficiency"),
         }
-
-        parameters["max_gas_generation_overtheyear"] = {
-            "CH4": 36_000_000,  # [MWh] domestic natural gas production 2024; source: BNetzA, Gasförderung 2024
-            "biogas": 10_446_000,  # [MWh] contracted biomethane feed-in 2024 (242 plants); source: BNetzA Monitoringbericht 2025, Tab. 52, p. 207
-        }
-        # NB: not used by the single-bus status quo model, but read by eTraGo
 
         # No "CH4_storage_capacity"/"CH4_grid_capacity": no stores in status quo
 

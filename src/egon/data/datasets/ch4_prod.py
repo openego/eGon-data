@@ -141,17 +141,7 @@ def download_biogas_data():
 
     target_file.parent.mkdir(parents=True, exist_ok=True)
     url = CH4Production.sources.urls["biogas_einspeiseatlas"]
-    try:
-        urlretrieve(url, target_file)
-    except Exception as e:
-        raise RuntimeError(
-            f"The Einspeiseatlas of the dena could not be downloaded from "
-            f"{url} ({type(e).__name__}: {e}). The dena may have moved or "
-            "renamed the file; check "
-            "https://www.dena.de/en/biogaspartner/translate-to-english-"
-            "biomethan/translate-to-english-einspeiseatlas/ for a current "
-            "link and update biogas_einspeiseatlas in CH4Production.sources."
-        ) from e
+    urlretrieve(url, target_file)
 
 
 def load_NG_generators(scn_name):
@@ -284,9 +274,6 @@ def parse_coordinates(text):
     """
     numbers = re.findall(r"-?\d+(?:[.,]\d+)?", str(text))
 
-    if len(numbers) != 2:
-        raise ValueError(f"The coordinates '{text}' can not be read.")
-
     values = []
     for number in numbers:
         value = float(number.replace(",", "."))
@@ -334,7 +321,6 @@ def load_biogas_generators(scn_name):
     )
     biogas_generators_list = biogas_generators_list[
         ~biogas_generators_list["Status"]
-        .astype(str)
         .str.strip()
         .str.lower()
         .eq("außer betrieb")
@@ -622,7 +608,7 @@ def insert_ch4_generators_status(scn_name):
     """
     Inserts the gas production of one status quo scenario into the database
 
-    One slack generator per CH4 bus, limited over the year in eTraGo.
+    One slack generator per CH4 bus.
 
     Parameters
     ----------

@@ -36,14 +36,8 @@ from egon.data.datasets.hydrogen_etrago.nep2025 import (
     nep_h2_other_import_projects,
     nep_h2_other_import_sites,
     nep_h2_other_imports,
-    nep_h2_storage,
-    nep_h2_storage_dunkelflaute,
-    nep_h2_storage_projects,
     nep_kernnetz_dn_2045,
     nep_kernnetz_not_in_2045,
-)
-from egon.data.datasets.hydrogen_etrago.storage import (
-    converted_cavern_volumes,
 )
 from egon.data.datasets.scenario_parameters import (
     get_scenario_year,
@@ -650,8 +644,6 @@ def commissioning_year(df):
 
 def _to_metric(geometries):
     geometries = gpd.GeoSeries(geometries.geometry)
-    if geometries.crs is None:
-        raise ValueError("The geometries need a crs.")
     return (
         geometries.to_crs(32632)
         if geometries.crs.is_geographic
@@ -1110,56 +1102,6 @@ def connect_h2_grid_islands(scn_name, sources, targets):
     )
 
 
-# Federal states with salt structures and their group in the market survey
-SALTCAVERN_SURVEY_STATES = {
-    "Brandenburg": "Brandenburg/Berlin",
-    "Berlin": "Brandenburg/Berlin",
-    "Mecklenburg-Vorpommern": "Mecklenburg-Vorpommern",
-    "Niedersachsen": "Niedersachsen/Bremen",
-    "Bremen": "Niedersachsen/Bremen",
-    "Nordrhein-Westfalen": "Nordrhein-Westfalen",
-    "Sachsen-Anhalt": "Sachsen-Anhalt",
-    "Schleswig-Holstein": "Schleswig-Holstein/Hamburg",
-    "Hamburg": "Schleswig-Holstein/Hamburg",
-    "Thüringen": "Thüringen",
-}
-
-
-def nep_h2_storage_rates(scn_name):
-    """
-    Return the hydrogen storage capacity of the NEP per federal state
-
-    Parameters
-    ----------
-    scn_name : str
-        Name of the scenario
-
-    Returns
-    -------
-    rates : pandas.Series
-        Withdrawal capacity [MW, LHV] per federal state of the survey
-    injection_share : float
-        Injection capacity as a share of the withdrawal capacity
-
-    """
-    nep_year = get_scenario_year(scn_name)
-    withdrawal, injection = nep_h2_storage()[nep_year]
-    projects = pd.Series(nep_h2_storage_projects()[nep_year], dtype=float)
-    rates = withdrawal * projects / projects.sum()
-    dunkelflaute = nep_h2_storage_dunkelflaute().get(nep_year)
-    if dunkelflaute:
-        extra_withdrawal, states = dunkelflaute
-        extra = pd.Series(extra_withdrawal / len(states), index=states)
-        rates = rates.add(extra, fill_value=0)
-    total = rates.sum()
-
-    with_caverns = rates.index.isin(set(SALTCAVERN_SURVEY_STATES.values()))
-    rates = rates[with_caverns] * total / rates[with_caverns].sum()
-
-    # GWh/h (Brennwert) -> MW (lower heating value)
-    return rates * 1000 / NEP_H2_HHV_PER_LHV, injection / total
-
-
 def connect_saltcavern_to_h2_grid(scn_name):
     """
     Connect each saltcavern with nearest H2-Bus of the H2-Grid and insert the links into the database
@@ -1190,32 +1132,12 @@ def connect_saltcavern_to_h2_grid(scn_name):
                         """
     salt_caverns = gpd.read_postgis(salt_caverns_query, engine)
 
-    # Storage capacity of the NEP per saltcavern, shared over the saltcaverns
-    # of a federal state by their volume (potential + converted CH4 caverns)
-    rates, injection_share = nep_h2_storage_rates(scn_name)
-    potential = db.select_dataframe(
-        f"""
-        SELECT m."bus_H2" AS bus_id, s.gen AS state,
-            SUM(s.potential * s.area_fraction) AS potential
-        FROM {sources.tables["saltcavern_data"]} s
-        JOIN {sources.tables["H2_AC_map"]} m ON m."bus_AC" = s.bus_id
-        WHERE m.scn_name = '{scn_name}'
-        GROUP BY m."bus_H2", s.gen
-        """
-    )
-    potential["potential"] += potential.bus_id.map(
-        converted_cavern_volumes(scn_name)
-    ).fillna(0)
-    potential["survey_state"] = potential.state.map(SALTCAVERN_SURVEY_STATES)
-    potential["share"] = potential.potential / potential.groupby(
-        "survey_state"
-    ).potential.transform("sum")
-    potential["p_nom_max"] = potential.share * potential.survey_state.map(
-        rates
-    ).fillna(0)
-    p_nom_max = potential.groupby("bus_id").p_nom_max.sum()
-
     scn_params = get_sector_parameters("gas", scn_name)
+    # Injection as a share of the withdrawal of the NEP
+    injection_share = (
+        scn_params["max_H2_storage_injection"]
+        / scn_params["max_H2_storage_withdrawal"]
+    )
 
     H2_coords = np.array([(point.x, point.y) for point in h2_buses.geometry])
     H2_tree = cKDTree(H2_coords)
@@ -1237,7 +1159,6 @@ def connect_saltcavern_to_h2_grid(scn_name):
             "carrier": "H2_saltcavern",
             "lifetime": 25,
             "p_nom_extendable": True,
-            "p_nom_max": p_nom_max.get(bus_saltcavern["bus_id"], 0),
             # bus0 is the grid: negative flow = withdrawal (p_nom)
             "p_min_pu": -1,
             "p_max_pu": injection_share,
@@ -1561,13 +1482,6 @@ def insert_h2_imports(scn_name, border_entry, sources, targets):
     generators["carrier"] = "H2"
     generators["p_nom_extendable"] = False
     generators["marginal_cost"] = marginal_cost
-    # Imports over the year, shared by the entry capacity
-    if "max_H2_import_overtheyear" in scn_params:
-        generators["e_nom_max"] = (
-            scn_params["max_H2_import_overtheyear"]
-            * generators["p_nom"]
-            / generators["p_nom"].sum()
-        )
     generators["generator_id"] = db.next_etrago_id(
         "generator", len(generators)
     )

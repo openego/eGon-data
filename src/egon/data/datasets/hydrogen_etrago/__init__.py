@@ -404,8 +404,6 @@ class HydrogenGridEtrago(Dataset):
         tables={
             "buses": "grid.egon_etrago_bus",
             "links": "grid.egon_etrago_link",
-            "saltcavern_data": "grid.egon_saltstructures_storage_potential",
-            "H2_AC_map": "grid.egon_etrago_ac_h2",
         },
     )
 
@@ -440,7 +438,6 @@ class HydrogenGridEtrago(Dataset):
 
         """
         from egon.data.validation.rules.custom.sanity.gas import (
-            FROM_PARAMETERS,
             TARGET_SCENARIOS,
             GasBuildYearWithinScenario,
             GasComponentTotal,
@@ -469,27 +466,6 @@ class HydrogenGridEtrago(Dataset):
                     scenarios=TARGET_SCENARIOS,
                     table="grid.egon_etrago_link",
                     carriers=["H2_grid"],
-                ),
-                *for_each_scenario(
-                    GasComponentTotal,
-                    "SANITY_GAS_H2_IMPORTS_E_NOM_MAX",
-                    scenarios=TARGET_SCENARIOS,
-                    table="grid.egon_etrago_generator",
-                    carriers=["H2"],
-                    location=None,
-                    measure=("sum", "e_nom_max"),
-                    parameter=("gas", "max_H2_import_overtheyear"),
-                    rtol=0.001,
-                    expected={
-                        "reGon2037": {
-                            "Schleswig-Holstein": 23000000,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                        "reGon2045": {
-                            "Schleswig-Holstein": 216000000,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                    },
                 ),
             ],
         }

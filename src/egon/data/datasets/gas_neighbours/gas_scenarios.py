@@ -102,6 +102,10 @@ TYNDP2024_ANNEX_C1_COUNTRY_TO_NODE = {
     "Poland": "PL00",
     "United Kingdom": "UK00",
     "Russia": "RU00",
+    "NL/BBL": "NL00",
+    "PL/YAM": "PL00",
+    "UK/INT": "UK00",
+    "United Kingdom (INT)": "UK00",
 }
 
 TYNDP2024_ANNEX_E_ISO2_TO_NODE = {
@@ -267,8 +271,8 @@ def read_tyndp2024_gas_supply():
     Returns
     -------
     pandas.DataFrame
-        Columns: node, Categorytype, ModelYear, DailySupply (one row
-        per simulated month)
+        Columns: node, Categorytype, ModelYear, SimulationDate,
+        DailySupply (one row per supply and simulated month)
 
     """
     # Downloaded in download_tyndp2024_gas_data (GasNeighbours)
@@ -295,7 +299,7 @@ def read_tyndp2024_gas_supply():
     supply.loc[supply["Name"] == "RU_supply", "node"] = "RU00"
 
     return supply.dropna(subset=["node"])[
-        ["node", "Categorytype", "ModelYear", "DailySupply"]
+        ["node", "Categorytype", "ModelYear", "SimulationDate", "DailySupply"]
     ]
 
 
@@ -305,7 +309,8 @@ def calc_capacities(scn_name):
 
     For each neighbouring country, the capacity (peak) and the production
     over the year (mean) of TYNDP 2024 Annex E are interpolated to the year
-    of the scenario, plus the LNG import capacities of Annex C1.
+    of the scenario. The LNG import capacities of Annex C1 are separate
+    generators.
 
     Parameters
     ----------
@@ -323,8 +328,13 @@ def calc_capacities(scn_name):
 
     supply = read_tyndp2024_gas_supply()
 
+    # Supplies of a country summed per simulated date first
     agg = (
-        supply.groupby(["node", "Categorytype", "ModelYear"])["DailySupply"]
+        supply.groupby(
+            ["node", "Categorytype", "ModelYear", "SimulationDate"]
+        )["DailySupply"]
+        .sum()
+        .groupby(["node", "Categorytype", "ModelYear"])
         .agg(peak="max", avg="mean")
         .reset_index()
     )
@@ -360,15 +370,13 @@ def calc_capacities(scn_name):
     bio_peak_y = _interpolate_tyndp2024_gas(dict(bio_peak.items()), scn_name)
     bio_avg_y = _interpolate_tyndp2024_gas(dict(bio_avg.items()), scn_name)
 
-    lng = read_LNG_capacities(scn_name).reindex(index, fill_value=0)
-
-    total_avg = conv_avg_y + bio_avg_y + lng
+    total_avg = conv_avg_y + bio_avg_y
 
     grouped_capacities = pd.DataFrame(
         {
-            "cap_2035": (conv_peak_y + bio_peak_y + lng) * conversion_factor,
+            "cap_2035": (conv_peak_y + bio_peak_y) * conversion_factor,
             "e_nom_max": total_avg * conversion_factor * 8760,
-            "share_LNG_2035": (lng / total_avg).fillna(0),
+            "share_LNG_2035": 0,
             "share_conv_pipe_2035": (conv_avg_y / total_avg).fillna(0),
             "share_bio_2035": (bio_avg_y / total_avg).fillna(0),
         }
@@ -401,7 +409,22 @@ def calc_capacities(scn_name):
     df_conv_2035.index.name = "index"
     df_conv_2035 = df_conv_2035.reset_index()
 
-    grouped_capacities = pd.concat([grouped_capacities, df_conv_2035])
+    # LNG terminals: own generators without a limit over the year, as in
+    # Germany
+    lng = read_LNG_capacities(scn_name)
+    df_lng = pd.DataFrame(
+        {
+            "cap_2035": lng * conversion_factor,
+            "e_nom_max": float("inf"),
+            "share_LNG_2035": 1,
+            "share_conv_pipe_2035": 0,
+            "share_bio_2035": 0,
+        }
+    )
+    df_lng.index.name = "index"
+    df_lng = df_lng.reset_index()
+
+    grouped_capacities = pd.concat([grouped_capacities, df_conv_2035, df_lng])
 
     # drop countries with no capacity at all (e.g. Switzerland has
     # neither domestic CH4 production nor LNG import capacity)
@@ -1123,7 +1146,8 @@ def calculate_ch4_grid_capacities(scn_name):
     For the crossbordering gas pipeline with Germany, each global
     capacity (neighbouring country specific, TYNDP 2024 Annex C1) is
     uniformly distributed between all the links connecting Germany to this
-    specific neighbouring country.
+    specific neighbouring country. Each link has the larger capacity of the
+    two directions, limited per direction by p_max_pu and p_min_pu.
 
     Parameters
     ----------
@@ -1189,6 +1213,10 @@ def calculate_ch4_grid_capacities(scn_name):
     pipe_capacities_list["From_Country"] = pipe_capacities_list[
         "From_Country"
     ].map(TYNDP2024_ANNEX_C1_COUNTRY_TO_NODE)
+    pipe_capacities_list = pipe_capacities_list[
+        pipe_capacities_list["To_Country"]
+        != pipe_capacities_list["From_Country"]
+    ]
     pipe_capacities_list["countrycombination"] = pipe_capacities_list[
         ["To_Country", "From_Country"]
     ].apply(
@@ -1196,10 +1224,23 @@ def calculate_ch4_grid_capacities(scn_name):
         axis=1,
     )
 
+    # Capacity from To_Country to From_Country of the first row of a pair
+    # (bus0 to bus1) and back
+    bus0 = pipe_capacities_list.groupby("countrycombination")[
+        "To_Country"
+    ].transform("first")
+    pipe_capacities_list["forward"] = pipe_capacities_list[year].where(
+        pipe_capacities_list["From_Country"] == bus0, 0
+    )
+    pipe_capacities_list["backward"] = pipe_capacities_list[year].where(
+        pipe_capacities_list["To_Country"] == bus0, 0
+    )
+
     pipeline_strategies = {
         "To_Country": "first",
         "From_Country": "first",
-        year: sum,
+        "forward": sum,
+        "backward": sum,
     }
 
     pipe_capacities_list = pipe_capacities_list.groupby(
@@ -1208,8 +1249,19 @@ def calculate_ch4_grid_capacities(scn_name):
 
     # Add manually DK-SE and AT-CH pipes (not in Annex C1; SciGRID gas
     # data, same as before).
-    pipe_capacities_list.loc["(DKE1, SE02)"] = ["DKE1", "SE02", 651]
-    pipe_capacities_list.loc["(AT00, CH00)"] = ["AT00", "CH00", 651]
+    pipe_capacities_list.loc["(DKE1, SE02)"] = ["DKE1", "SE02", 651, 651]
+    pipe_capacities_list.loc["(AT00, CH00)"] = ["AT00", "CH00", 651, 651]
+
+    # Larger direction as capacity, each direction as its share
+    pipe_capacities_list[year] = pipe_capacities_list[
+        ["forward", "backward"]
+    ].max(axis=1)
+    pipe_capacities_list["p_max_pu"] = (
+        pipe_capacities_list.pop("forward") / pipe_capacities_list[year]
+    )
+    pipe_capacities_list["p_min_pu"] = (
+        -pipe_capacities_list.pop("backward") / pipe_capacities_list[year]
+    )
 
     # Conversion GWh/d to MWh/h
     pipe_capacities_list["p_nom"] = pipe_capacities_list[year] * (1000 / 24)
@@ -1275,7 +1327,11 @@ def calculate_ch4_grid_capacities(scn_name):
     for country_code in [e for e in countries if e not in ("GB", "SE", "UK")]:
         # Select cross-bording links
         cap_DE = db.select_dataframe(
-            f"""SELECT link_id, bus0, bus1
+            f"""SELECT link_id, bus0, bus1, bus0 IN (
+                    SELECT bus_id FROM {schema_bus}.{table_bus}
+                        WHERE country = 'DE'
+                        AND carrier = 'CH4'
+                        AND scn_name = '{scn_name}') AS bus0_de
                 FROM {sources.tables['links']}
                     WHERE scn_name = '{scn_name}'
                     AND carrier = 'CH4'
@@ -1310,6 +1366,15 @@ def calculate_ch4_grid_capacities(scn_name):
         cap_DE["p_nom"] = DE_pipe_capacities_list.at[
             country_code, "p_nom"
         ] / len(cap_DE.index)
+        # Links oriented against the pair take its limits swapped
+        p_max_pu, p_min_pu = DE_pipe_capacities_list.loc[
+            country_code, ["p_max_pu", "p_min_pu"]
+        ]
+        same = cap_DE.pop("bus0_de") == (
+            DE_pipe_capacities_list.at[country_code, "To_Country"] == "DE"
+        )
+        cap_DE["p_max_pu"] = same.map({True: p_max_pu, False: -p_min_pu})
+        cap_DE["p_min_pu"] = same.map({True: p_min_pu, False: -p_max_pu})
         Neighbouring_pipe_capacities_list = pd.concat(
             [Neighbouring_pipe_capacities_list, cap_DE]
         )
@@ -1366,7 +1431,7 @@ def calculate_ch4_grid_capacities(scn_name):
     )
 
     # Add missing columns
-    c = {"scn_name": scn_name, "carrier": "CH4", "p_min_pu": -1.0}
+    c = {"scn_name": scn_name, "carrier": "CH4"}
     Neighbouring_pipe_capacities_list = (
         Neighbouring_pipe_capacities_list.assign(**c)
     )
