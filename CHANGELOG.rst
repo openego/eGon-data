@@ -125,6 +125,10 @@ Changed
   with more resistive heaters than the target. Affected datasets:
   ScenarioParameters, HeatSupply, HeatPumpsCascade, HeatEtrago
   `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
+* Skip the ``rural_gas_boiler`` loads in HtsEtragoTable when there is no
+  gas boiler demand, as in reGon2045 without German CH4 buses, instead of
+  failing with a KeyError. Affected datasets: HtsEtragoTable
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
 * Changes to improve the matching of the Kraftwerksliste from the NEP
   and the corresponding MaStR-data for CHP. 
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
