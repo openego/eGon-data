@@ -44,22 +44,23 @@ def insert_h2_to_ch4_to_h2():
     target_buses = sources.tables["buses"]
 
     for scn_name in scenarios:
-        if "status" in scn_name:
-            continue
 
         db.execute_sql(f"""
            DELETE FROM {target_links} WHERE "carrier" in ('H2_to_CH4', 'CH4_to_H2')
            AND scn_name = '{scn_name}' AND (bus0 IN (
              SELECT bus_id
              FROM {target_buses}
-             WHERE country = 'DE' AND scn_name = '{scn_name}'
+             WHERE country = 'DE'
              ) OR bus1 IN (
              SELECT bus_id
              FROM {target_buses}
-             WHERE country = 'DE' AND scn_name = '{scn_name}'
+             WHERE country = 'DE'
              ))
-           """
-        )
+           """)
+
+        # No H2 in the status scenarios, no CH4 bus in Germany in reGon2045
+        if "status" in scn_name or scn_name == "reGon2045":
+            continue
 
         sql_CH4_buses = f"""
                 SELECT bus_id, x, y, ST_Transform(geom, 32632) as geom
@@ -76,9 +77,6 @@ def insert_h2_to_ch4_to_h2():
                 """
         CH4_buses = gpd.read_postgis(sql_CH4_buses, con)
         H2_buses = gpd.read_postgis(sql_H2_buses, con)
-
-        if CH4_buses.empty or H2_buses.empty:
-            continue
 
         CH4_to_H2_links = []
         H2_to_CH4_links = []
@@ -128,9 +126,6 @@ def insert_h2_to_ch4_to_h2():
             }
             for link in CH4_to_H2_links
         ]
-
-        if not CH4_to_H2_links:
-            continue
 
         # set crs for geoDataFrame
         CH4_to_H2_links = gpd.GeoDataFrame(

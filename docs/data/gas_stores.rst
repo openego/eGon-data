@@ -6,27 +6,17 @@ Both are PyPSA *stores* with an invariable capacity. The status quo scenario
 (one CH4 bus for Germany) has no methane stores.
 
 **Underground storage in Germany.** The sites of SciGRID_gas [SciGRID_gas]_
-are classified as cavern or pore storage by the site list of the INES study
-[INES2022]_ (Anhang 1). Bad Lauchstädt, which has both, counts as a cavern
-site, as its caverns are the ones converted to hydrogen; the anonymous
-entries of SciGRID_gas are not classified.
+in operation in the scenario year, with their working gas volume (the sites
+without a volume in SciGRID_gas share the rest of the German total of GIE,
+2021). The cavern sites of the site list of the INES study [INES2022]_
+(Anhang 1) are converted to hydrogen stores (see below) and are not methane
+stores; Bad Lauchstädt, which has both, counts as a cavern site. The pore
+storage sites and the anonymous entries of SciGRID_gas stay methane stores.
+reGon2045 has no methane stores, as it has no methane system in Germany.
 
-The capacity of the scenario (``CH4_storage_capacity``) follows the role of
-the stores in the peak load case of the NEP Gas und Wasserstoff 2025
-[NEP_GasH2_2025]_ (Tabelle 19): the working gas volume of the German stores
-(GIE, 2021) is reduced in proportion to their feed-in into the grid in the
-scenario year relative to 2030 (scenario 4). In reGon2037 this is the feed-in
-of scenario 2; reGon2045 has no methane stores, as the NEP only has a feed-in
-from methane stores in 2045 in scenario 3.
-
-The capacity is taken from the pore storage and the sites the INES list does
-not classify first and from the caverns last, as the caverns are the
-candidates for the conversion to hydrogen storage.
-
-**Line pack.** The storage capacity of the German methane grid
-(``CH4_grid_capacity``) is the line pack of the whole grid [Bna]_. It is
-distributed over the CH4 buses in proportion to the volume of the pipelines
-at each bus. reGon2045 has no methane grid in Germany and so no line pack.
+**Line pack.** The line pack of the whole German grid [Bna]_ is distributed
+equally over the German CH4 buses. reGon2045 has no methane grid in Germany
+and so no line pack.
 
 **Abroad**, the methane storage capacities per country come from SciGRID_gas.
 
@@ -46,8 +36,8 @@ upper limit of the store (``e_nom_max``) at an ``H2_saltcavern`` bus, which is
 connected to the nearest ``H2_grid`` bus. The potential is not reduced by the
 methane caverns converted to hydrogen.
 
-**Converted methane caverns.** The cavern volume that leaves the methane
-system (see above) is stored as hydrogen in a not extendable
+**Converted methane caverns.** The volume of the methane caverns (see above)
+is stored as hydrogen in a not extendable
 ``H2_underground`` store at the ``H2_saltcavern`` bus of its area: the
 methane working gas of the site times the ratio of the working gas energy of
 the German caverns with hydrogen to that with natural gas, both on the lower

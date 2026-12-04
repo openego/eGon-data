@@ -19,52 +19,11 @@ from shapely.geometry import LineString, MultiLineString
 from shapely.strtree import STRtree
 from sqlalchemy import text
 import geopandas as gpd
-import numpy as np
 import pandas as pd
 
 from egon.data import config, db
 from egon.data.datasets import load_sources_and_targets
 from egon.data.datasets.scenario_parameters import get_sector_parameters
-
-#: Lower heating value of hydrogen [kWh/kg]
-H2_LHV = 33.33
-
-def bound_coproducts_by_electrolysis(
-    power_to_H2, power_to_Heat, efficiency, waste_heat_share
-):
-    """
-    Limit the waste heat links to what the electrolysers at the same AC bus
-    produce at full load
-
-    Parameters
-    ----------
-    power_to_H2 : pandas.DataFrame
-        Electrolyser links with "bus0" (AC bus) and "p_nom_max" [MW_el]
-    power_to_Heat : pandas.DataFrame
-        Waste heat links with "bus0"
-    efficiency : float
-        Efficiency of the electrolysis (LHV) [p.u.]
-    waste_heat_share : float
-        Waste heat per electrical input [p.u.]
-
-    Returns
-    -------
-    pandas.DataFrame
-        The waste heat links with the new p_nom_max
-
-    """
-    electrolysis = power_to_H2.groupby("bus0")["p_nom_max"].sum()  # [MW_el]
-
-    power_to_Heat = power_to_Heat.copy()
-    if not power_to_Heat.empty:
-        links_at_bus = power_to_Heat.groupby("bus0")["bus0"].transform("size")
-        power_to_Heat["p_nom_max"] = (
-            power_to_Heat["bus0"].map(electrolysis).fillna(0)
-            * waste_heat_share
-            / links_at_bus
-        )
-
-    return power_to_Heat
 
 
 def insert_power_to_h2_to_power():
@@ -131,9 +90,10 @@ def insert_power_to_h2_to_power():
 
     for SCENARIO_NAME in scenarios:
 
-        # The status quo scenarios have no H2 system, see the concept of
-        # the scenarios: they model the gas system with a single CH4 bus
-        if "status" in SCENARIO_NAME:
+        if SCENARIO_NAME not in [
+            "reGon2037",
+            "reGon2045",
+        ]:
             continue
 
         scn_params_gas = get_sector_parameters("gas", SCENARIO_NAME)
@@ -154,9 +114,7 @@ def insert_power_to_h2_to_power():
         ELZ_LIFETIME_Y = scn_params_gas["lifetime"][
             "power_to_H2_system"
         ]  # [Year]
-        ELZ_OPEX = scn_params_gas["capital_cost"][
-            "power_to_H2_OPEX"
-        ]  # [EUR/MW/YEAR]
+        ELZ_OPEX = 0  # [EUR/MW/YEAR], in the FOM of SYSTEM and STACK costs
         H2_COST_PIPELINE = scn_params_gas["capital_cost"][
             "H2_pipeline"
         ]  # [EUR/MW/km/YEAR]
@@ -174,8 +132,6 @@ def insert_power_to_h2_to_power():
         ]  # [EUR/MW/YEAR]
         FUEL_CELL_EFF = scn_params_gas["efficiency"]["H2_to_power"]
         FUEL_CELL_LIFETIME = scn_params_gas["lifetime"]["H2_to_power"]
-
-        HEAT_LIFETIME = scn_params_gas["lifetime"]["Heat_exchanger"]
 
         # dictionary of SQL queries
         queries = {
@@ -222,24 +178,20 @@ def insert_power_to_h2_to_power():
             for key in queries.keys()
         }
 
-        with engine.begin() as conn:
-            # By either end: the H2 buses may have new ids since the last run
-            conn.execute(
-                text(
-                    f"""DELETE FROM {sources.tables["links"]}
-                            WHERE carrier IN ('power_to_H2', 'H2_to_power', 'PtH2_waste_heat')
+        # By either end: the H2 buses may have new ids since the last run
+        with engine.connect() as conn:
+            conn.execute(text(f"""DELETE FROM {sources.tables["links"]}
+                            WHERE carrier IN ('power_to_H2', 'H2_to_power', 'PtH2_waste_heat', 'PtH2_O2') 
                             AND scn_name = '{SCENARIO_NAME}' AND (bus0 IN (
                               SELECT bus_id
                               FROM {sources.tables["buses"]}
-                              WHERE country = 'DE' AND scn_name = '{SCENARIO_NAME}'
+                              WHERE country = 'DE'
                             ) OR bus1 IN (
                               SELECT bus_id
                               FROM {sources.tables["buses"]}
-                              WHERE country = 'DE' AND scn_name = '{SCENARIO_NAME}'
+                              WHERE country = 'DE'
                             ))
-                            """
-                )
-            )
+                            """))
 
         def prepare_dataframes_for_spartial_queries():
 
@@ -764,7 +716,7 @@ def insert_power_to_h2_to_power():
                     "bus1": row["bus_heat"],
                     "carrier": "PtH2_waste_heat",
                     "efficiency": 1,
-                    "lifetime": HEAT_LIFETIME,
+                    "lifetime": 25,
                     "p_nom": 0,
                     "p_nom_max": float("inf"),
                     "p_nom_extendable": True,
@@ -820,7 +772,6 @@ def insert_power_to_h2_to_power():
                 )
             except Exception as e:
                 print(f"Error while exporting link data: {e}")
-                raise
 
         def connect_off_grid_h2_demand(potential_locations):
             """
@@ -846,8 +797,6 @@ def insert_power_to_h2_to_power():
                 & ~dfs[H2]["id"].isin(grid_buses)
                 & ~dfs[H2]["id"].isin(candidates)
             ]
-            if off_grid.empty:
-                return potential_locations
 
             substations = pd.concat(
                 [
@@ -878,11 +827,9 @@ def insert_power_to_h2_to_power():
 
         def execute_PtH2_method():
 
-            (
-                h2_grid_geom_df,
-                dfs[HEAT_BUS],
-                dfs[H2_BUSES_CH4],
-            ) = prepare_dataframes_for_spartial_queries()
+            h2_grid_geom_df, dfs[HEAT_BUS], dfs[H2_BUSES_CH4] = (
+                prepare_dataframes_for_spartial_queries()
+            )
             potential_locations = find_h2_connection(h2_grid_geom_df)
             potential_locations = connect_off_grid_h2_demand(
                 potential_locations
@@ -890,13 +837,6 @@ def insert_power_to_h2_to_power():
             heat_links = find_heat_connection(potential_locations)
             power_to_H2, H2_to_power, power_to_Heat = create_link_dataframes(
                 potential_locations, heat_links
-            )
-            # Waste heat co-product: no more than the electrolysers produce
-            power_to_Heat = bound_coproducts_by_electrolysis(
-                power_to_H2,
-                power_to_Heat,
-                ELZ_EFF,
-                scn_params_gas["efficiency"]["power_to_Heat"],
             )
             export_links_to_db(power_to_H2, "power_to_H2")
             export_links_to_db(power_to_Heat, "PtH2_waste_heat")

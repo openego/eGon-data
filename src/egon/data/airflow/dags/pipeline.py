@@ -698,7 +698,7 @@ with airflow.DAG(
 
         # Link between methane grid and respective hydrogen buses
         insert_h2_to_ch4_grid_links = HydrogenMethaneLinkEtrago(
-            dependencies=[insert_hydrogen_buses]
+            dependencies=[*h2_infrastructure, insert_power_to_h2_installations]
         )
 
     with TaskGroup(group_id="mobility_demand") as mobility_demand_group:

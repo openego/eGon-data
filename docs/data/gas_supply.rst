@@ -12,15 +12,13 @@ gas parameter ``max_gas_generation_overtheyear``.
   production over the year is the scenario parameter: the domestic production
   of the approved Szenariorahmen of the NEP Gas und Wasserstoff 2025
   [SR_GasH2_2025]_ in reGon2037 and none in reGon2045 (phase-out of natural
-  gas). This production at full load is the
-  capacity, shared over the sites by their maximal supply in SciGRID_gas.
+  gas). The capacity of each site is its maximal supply in SciGRID_gas.
 * *Biomethane*: the plants feeding into the gas grid of the Einspeiseatlas of
   the dena, version of 9 October 2025 [Einspeiseatlas2025]_ (plants in
   operation and in planning, not the ones out of operation), with their
-  feed-in capacity. The fleet is the same in all scenarios: the NEP Gas und
-  Wasserstoff gives no path of the biomethane capacity (Tabelle 19 only gives
-  the combined feed-in of production and biomethane into the transmission
-  grid). The production over the year is the feed-in of 2025 in reGon2037.
+  feed-in capacity. The fleet is the same in all scenarios. The production
+  over the year in reGon2037 is the biomethane feed-in of the NEP Gas und
+  Wasserstoff [NEP_GasH2_2025]_ (chapter 5.2.2.4).
   reGon2045 has no methane system in Germany
   (see the gas grid section), so no natural gas, biomethane or LNG supply.
 * *LNG terminals*: the planned terminals of the approved Szenariorahmen of the
@@ -158,15 +156,18 @@ the data bundle.
        year (see the gas demand section)
    * - CH4 entry from storage
      - Tabelle 19
-     - not a rate: the working gas volume of the ``CH4`` stores is scaled
-       with it (see the gas stores section)
+     - not used: the ``CH4`` stores have the working gas volume of their
+       sites (see the gas stores section)
    * - CH4 entry of the LNG terminals
      - Tabelle 19 (share of the capacity), p. 177 (Rostock)
      - ``CH4`` generators at the terminals (see above)
    * - CH4 entry of production and biomethane
-     - Tabelle 19; Tabelle 3 (domestic production)
-     - natural gas: ``CH4`` generators with the domestic production as
-       capacity; biomethane: the plants of the Einspeiseatlas (see above)
+     - Tabelle 19; Tabelle 3 (domestic production); chapter 5.2.2.4
+       (biomethane feed-in)
+     - natural gas: ``CH4`` generators, the domestic production over the
+       year as ``max_gas_generation_overtheyear``; biomethane: the plants of
+       the Einspeiseatlas (see above), the feed-in over the year as
+       ``max_gas_generation_overtheyear``
    * - CH4 entry and exit at the border points
      - Tabellen 18 and 19 (one sum for all border points)
      - not used: border links with the capacities per direction of the
@@ -183,7 +184,10 @@ Methanation and SMR
 Methanation (``H2_to_CH4``) and steam methane reforming (``CH4_to_H2``) are
 extendable unidirectional *links* between each ``H2_grid`` or ``H2`` bus and
 the nearest CH4 bus within 10 km. Efficiency, costs and lifetime come from the
-technology data [technoData]_. The status quo scenario has no hydrogen system,
+technology data [technoData]_. The capital costs are the annuity of the
+investment plus the fixed operation and maintenance costs; the methanation
+costs, given per MW of CH4, are multiplied by the efficiency to refer to the
+H2 input of the link. The status quo scenario has no hydrogen system,
 reGon2045 no CH4 bus in Germany, so neither has these links.
 There is no feed-in of hydrogen into the methane grid: the NEP Gas und
 Wasserstoff 2025 plans methane and hydrogen as separate networks without
@@ -207,12 +211,12 @@ The capacity of the NEP Strom per federal state (row "zusaetzliche
 Verbraucher PtG" of the NEP files of the data bundle; scenario C of the NEP
 Strom 2037/2045 [NEP2025]_) is stored with the other capacities of the NEP in
 ``supply.egon_scenario_capacities`` (carrier ``power_to_H2``), for a
-constraint per federal state in eTraGo. The electricity side (scenario C)
-sets the electrolysers and the gas side follows it: scenario 2 of the NEP Gas
-und Wasserstoff 2025 [NEP_GasH2_2025]_ assumes other capacities, in line with
-scenario B of the NEP Strom. The efficiency (lower heating value) comes from
-the NEP Strom for 2037 and from the literature for 2045, the costs from the
-technology data of the Danish Energy Agency for renewable fuels [DEA_RF]_.
+constraint per federal state in eTraGo. The efficiency (lower heating value)
+is the one of the NEP Strom 2037/2045 [NEP2025]_ (chapter 2) in both years.
+The costs come from the technology data of the Danish Energy Agency for
+renewable fuels [DEA_RF]_: the annuity of the system investment, the annuity
+of the stack replacement over the stack lifetime and the fixed operation and
+maintenance costs as a share of the system investment.
 
 ``H2_grid`` buses with industrial hydrogen demand that no pipeline reaches and
 that have no electrolyser candidate (see the gas demand section) get an
@@ -220,16 +224,17 @@ electrolyser at the nearest substation. It counts towards the NEP Strom
 capacity of the federal state.
 
 **Fuel cells** (``H2_to_power``) are extendable links in the opposite
-direction at the same locations, with the same connection limits.
+direction at the same locations, with the same connection limits. Efficiency,
+costs and lifetime come from the technology data [technoData]_; the costs,
+given per MW of electricity, are multiplied by the efficiency to refer to the
+H2 input of the link.
 
 **Co-products.** The waste heat of the electrolysers can be used in district
-heating (``PtH2_waste_heat``, links from the AC bus to the nearest district
-heating bus). Its capacity is bounded by what the electrolysers at the same AC
-bus can produce: the share of the electrical input that is recoverable as
-heat at 70 °C [DEA_RF]_. **Limitation:** the co-product link starts at the AC
-bus, so its operation is not coupled hour by hour to the operation of the
-electrolysers; this would need links with several outputs in eTraGo. The
-oxygen of the electrolysers is not modeled.
+heating (``PtH2_waste_heat``, extendable links from the AC bus to the
+nearest district heating bus). The share of the electrical input that is
+recoverable as heat at 70 °C [DEA_RF]_ is stored in the gas scenario
+parameters (efficiency ``power_to_Heat``) for eTraGo. The oxygen of the
+electrolysers is not modeled.
 
 The implementation is detailed in
 :py:mod:`power_to_h2 <egon.data.datasets.hydrogen_etrago.power_to_h2>`.

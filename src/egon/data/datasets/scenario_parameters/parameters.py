@@ -1172,7 +1172,7 @@ def gas(scenario):
 
         # Insert efficiencies in p.u.
         parameters["efficiency"] = {
-            "power_to_H2": 0.7,  # electrolysis efficiency (LHV); source: Netzentwicklungsplan Strom 2037, Version 2025, 2. Entwurf, p. 39
+            "power_to_H2": 0.7,  # electrolysis efficiency (LHV); source: Netzentwicklungsplan Strom 2037/2045, Version 2025, 2. Entwurf, p. 39
             "H2_to_power": read_costs(costs, "fuel cell", "efficiency"),
             "CH4_to_H2": read_costs(costs, "SMR", "efficiency"),
             "H2_to_CH4": read_costs(costs, "methanation", "efficiency"),
@@ -1188,11 +1188,29 @@ def gas(scenario):
             "power_to_Heat": 0.057,  # waste heat usable in district heating per electrical input; 2037 = 0.6 x 2035 + 0.4 x 2040; source: DEA Technology Data Renewable Fuels (DEA_RF), data sheets Aug 2026, sheet '80 AEC 100 MW', 'recoverable for district heating' (70 °C)
         }
 
+        # Insert FOM in %
+        parameters["FOM"] = {
+            "H2_underground": read_costs(
+                costs, "hydrogen storage underground", "FOM"
+            ),
+            "H2_overground": read_costs(
+                costs, "hydrogen storage tank incl. compressor", "FOM"
+            ),
+            "power_to_H2_system": 3.6,  # fixed O&M, stack replacement not included; source: DEA_RF, sheet '80 AEC 100 MW'
+            "power_to_H2_stack": 0,  # no fixed O&M on the stack replacement
+            "H2_to_power": read_costs(costs, "fuel cell", "FOM"),
+            "OCGT_H2_load_near": read_costs(costs, "OCGT", "FOM"),
+            "CH4_to_H2": read_costs(costs, "SMR", "FOM"),
+            "H2_to_CH4": read_costs(costs, "methanation", "FOM"),
+            "H2_pipeline": read_costs(costs, "H2 (g) pipeline", "FOM"),
+            "Heat_exchanger": 3,  # 3% of CAPEX
+            "Heat_pipeline": 3,  # 3% of CAPEX
+        }
+
         # Insert overnight investment costs
         parameters["overnight_cost"] = {
             "power_to_H2_system": 861_000,  # [EUR/MW] source: DEA Technology Data Renewable Fuels (DEA_RF), sheet '80 AEC 100 MW', version 0015 Aug 2026, EUR2025; 0.6 x 2035 + 0.4 x 2040
             "power_to_H2_stack": 138_000,  # [EUR/MW] stack replacement, 16.1% of system CAPEX; source: DEA_RF, sheet '80 AEC 100 MW'
-            "power_to_H2_OPEX": 31_000,  # [EUR/MW/a] fixed O&M, 3.6% of CAPEX (stack replacement not included); source: DEA_RF, sheet '80 AEC 100 MW'
             "H2_to_power": read_costs(costs, "fuel cell", "investment"),
             "OCGT_H2_load_near": read_costs(costs, "OCGT", "investment"),  # extendable load-near H2 plants, OCGT as their efficiency
             "CH4_to_H2": read_costs(costs, "SMR", "investment"),
@@ -1213,8 +1231,7 @@ def gas(scenario):
         # Insert lifetime
         parameters["lifetime"] = {
             "power_to_H2_system": 30,  # technical lifetime of the plant; source: DEA_RF, sheet '80 AEC 100 MW' (2035 and 2040)
-            "power_to_H2_stack": 13.5,  # stack replacement every 77,200 h / 5,700 full load hours, same method as eGon2035 (85,000 h ~ 15 a); source: DEA_RF, sheet '80 AEC 100 MW'
-            "power_to_H2_OPEX": 1,  # given as OPEX/year
+            "power_to_H2_stack": 13.5,  # stack replacement every 77,200 h / 5,700 full load hours; source: DEA_RF, sheet '80 AEC 100 MW'
             "H2_to_power": read_costs(costs, "fuel cell", "lifetime"),
             "OCGT_H2_load_near": read_costs(costs, "OCGT", "lifetime"),
             "CH4_to_H2": read_costs(costs, "SMR", "lifetime"),
@@ -1238,7 +1255,20 @@ def gas(scenario):
                 parameters["overnight_cost"][comp],
                 parameters["lifetime"][comp],
                 global_settings(scenario)["interest_rate"],
+            ) + parameters["overnight_cost"][comp] * (
+                parameters["FOM"][comp] / 100
             )
+
+        for comp in ["H2_to_power", "H2_to_CH4"]:
+            parameters["capital_cost"][comp] = (
+                annualize_capital_costs(
+                    parameters["overnight_cost"][comp],
+                    parameters["lifetime"][comp],
+                    global_settings(scenario)["interest_rate"],
+                )
+                + parameters["overnight_cost"][comp]
+                * (parameters["FOM"][comp] / 100)
+            ) * parameters["efficiency"][comp]
 
         parameters["marginal_cost"] = {
             "CH4": global_settings(scenario)["fuel_costs"]["gas"]
@@ -1266,7 +1296,7 @@ def gas(scenario):
         # Insert max gas production (generator) over the year
         parameters["max_gas_generation_overtheyear"] = {
             "CH4": 8_760_000,  # [MWh] upper bound: 1 GWh/h x 8760 h of domestic production ("Inländische Produktion", all scenarios 2037); source: BNetzA, approval of the Szenariorahmen Gas und Wasserstoff 2025 (30 April 2025), p. 6, as in NEP Gas und Wasserstoff 2025, Tab. 3
-            "biogas": 12_300_000,  # [MWh] biomethane feed-in 2025, used as conservative floor (no figure set for 2037); source: dena Einspeiseatlas 2025
+            "biogas": 10_000_000,  # [MWh] biomethane feed-in over the year (2023: about 10.2 TWh); source: NEP Gas und Wasserstoff 2025, revised draft of 1 June 2026, chapter 5.2.2.4, p. 92
         }
 
         # Max hydrogen imports over the year (one limit for all H2 generators)
@@ -1280,16 +1310,6 @@ def gas(scenario):
         parameters["max_H2_storage_injection"] = 26 * 1000 / 1.18  # [MW]
         # 36 + 2.4 in the load case "Dunkelflaute"; NEP Gas/H2 2025 (June
         # 2026), Tab. 20/21, pp. 108-110, scenario 2
-
-        # Working gas volume of the German methane stores
-        parameters["CH4_storage_capacity"] = 133_250_000  # [MWh]
-        # 50 % of the fleet of 2021 (GIE, 266.5 TWh): storage feed-in 93 of
-        # 186 GWh/h; NEP Gas/H2 2025 (June 2026), Tab. 19, p. 106
-
-        # Line pack of the German methane grid
-        parameters["CH4_grid_capacity"] = 130_000  # [MWh]
-        # whole grid; G. Volk (BNetzA), Die Herausforderung an die
-        # Bundesnetzagentur die Energiewende zu meistern, Berlin, Dec 2012
 
         # Industrial gas demand in Germany over the year, incl. non-energy use
         # (derivation: documentation of the gas demand)
@@ -1308,7 +1328,7 @@ def gas(scenario):
 
         # Insert efficiencies in p.u.
         parameters["efficiency"] = {
-            "power_to_H2": 0.71,  # electrolysis efficiency (LHV); source: Holst et al. 2021 (PEM 2030: 0.70), DEA_RF sheet '80 PEMEC 100 MW' 2050
+            "power_to_H2": 0.7,  # electrolysis efficiency (LHV); source: Netzentwicklungsplan Strom 2037/2045, Version 2025, 2. Entwurf, p. 39
             "H2_to_power": read_costs(costs, "fuel cell", "efficiency"),
             "CH4_to_H2": read_costs(costs, "SMR", "efficiency"),
             "H2_to_CH4": read_costs(costs, "methanation", "efficiency"),
@@ -1324,13 +1344,33 @@ def gas(scenario):
             "power_to_Heat": 0.058,  # waste heat usable in district heating per electrical input; 2045 = mean of 2040 and 2050; source: DEA Technology Data Renewable Fuels (DEA_RF), data sheets Aug 2026, sheet '80 AEC 100 MW', 'recoverable for district heating' (70 °C)
         }
 
+        # Insert FOM in %
+        parameters["FOM"] = {
+            "H2_underground": read_costs(
+                costs, "hydrogen storage underground", "FOM"
+            ),
+            "H2_overground": read_costs(
+                costs, "hydrogen storage tank incl. compressor", "FOM"
+            ),
+            "power_to_H2_system": 2.75,  # fixed O&M, 2045 = mean 2040/2050, stack replacement not included; source: DEA_RF, sheet '80 AEC 100 MW'
+            "power_to_H2_stack": 0,  # no fixed O&M on the stack replacement
+            "H2_to_power": read_costs(costs, "fuel cell", "FOM"),
+            "OCGT_H2_load_near": read_costs(costs, "OCGT", "FOM"),
+            "CH4_to_H2": read_costs(costs, "SMR", "FOM"),
+            "H2_to_CH4": read_costs(costs, "methanation", "FOM"),
+            "H2_pipeline": read_costs(costs, "H2 (g) pipeline", "FOM"),
+            "Heat_exchanger": 3,  # 3% of CAPEX
+            "Heat_pipeline": 3,  # 3% of CAPEX
+            "H2_pipeline_retrofit": read_costs(
+                costs, "H2 (g) pipeline repurposed", "FOM"
+            ),
+        }
+
         # Insert overnight investment costs
         parameters["overnight_cost"] = {
             # Same source and price base as in reGon2037 (see there)
             "power_to_H2_system": 729_000,  # [EUR/MW] source: DEA Technology Data Renewable Fuels (DEA_RF), sheet '80 AEC 100 MW', version 0015 Aug 2026, EUR2025; mean of 2040 and 2050
             "power_to_H2_stack": 130_000,  # [EUR/MW] stack replacement, 17.8% of system CAPEX; source: DEA_RF, sheet '80 AEC 100 MW'
-            "power_to_H2_OPEX": 0.0275
-            * 729_000,  # [EUR/MW/a] fixed O&M, 2.75% of CAPEX (2045 = mean 2040/2050; stack replacement not included); source: DEA_RF, sheet '80 AEC 100 MW'
             "H2_to_power": read_costs(costs, "fuel cell", "investment"),
             "OCGT_H2_load_near": read_costs(costs, "OCGT", "investment"),  # extendable load-near H2 plants, OCGT as their efficiency
             "CH4_to_H2": read_costs(costs, "SMR", "investment"),
@@ -1354,8 +1394,7 @@ def gas(scenario):
         # Insert lifetime
         parameters["lifetime"] = {
             "power_to_H2_system": 32.5,  # technical lifetime of the plant, 30 a (2040) / 35 a (2050); source: DEA_RF, sheet '80 AEC 100 MW'
-            "power_to_H2_stack": 14.9,  # stack replacement every 82,000 h / 5,500 full load hours, same method as eGon2035 (85,000 h ~ 15 a); source: DEA_RF, sheet '80 AEC 100 MW'
-            "power_to_H2_OPEX": 1,  # given as OPEX/year
+            "power_to_H2_stack": 14.9,  # stack replacement every 82,000 h / 5,500 full load hours; source: DEA_RF, sheet '80 AEC 100 MW'
             "H2_to_power": read_costs(costs, "fuel cell", "lifetime"),
             "OCGT_H2_load_near": read_costs(costs, "OCGT", "lifetime"),
             "CH4_to_H2": read_costs(costs, "SMR", "lifetime"),
@@ -1382,7 +1421,20 @@ def gas(scenario):
                 parameters["overnight_cost"][comp],
                 parameters["lifetime"][comp],
                 interest_rate,
+            ) + parameters["overnight_cost"][comp] * (
+                parameters["FOM"][comp] / 100
             )
+
+        for comp in ["H2_to_power", "H2_to_CH4"]:
+            parameters["capital_cost"][comp] = (
+                annualize_capital_costs(
+                    parameters["overnight_cost"][comp],
+                    parameters["lifetime"][comp],
+                    interest_rate,
+                )
+                + parameters["overnight_cost"][comp]
+                * (parameters["FOM"][comp] / 100)
+            ) * parameters["efficiency"][comp]
 
         parameters["marginal_cost"] = {
             # Same formula as for reGon2037. Used for the natural gas
@@ -1420,14 +1472,6 @@ def gas(scenario):
         parameters["max_H2_storage_injection"] = 38 * 1000 / 1.18  # [MW]
         # NEP Gas/H2 2025 (June 2026), Tab. 34/35, pp. 139-141, scenario 2
 
-        # Working gas volume of the German methane stores
-        parameters["CH4_storage_capacity"] = 0  # [MWh]
-        # No methane stores in 2045 in scenario 2 (only in scenario 3); NEP Gas/H2
-        # 2025 (June 2026), p. 36
-
-        # Line pack of the German methane grid: no methane grid in 2045
-        parameters["CH4_grid_capacity"] = 0  # [MWh]
-
         # Industrial gas demand in Germany over the year, incl. non-energy use
         # (derivation: documentation of the gas demand)
         parameters["industrial_gas_demand"] = {
@@ -1453,8 +1497,6 @@ def gas(scenario):
         parameters["efficiency"] = {
             "OCGT": read_costs(costs, "OCGT", "efficiency"),
         }
-
-        # No "CH4_storage_capacity"/"CH4_grid_capacity": no stores in status quo
 
         # Industrial gas demand in Germany over the year, incl. non-energy use
         # (derivation: documentation of the gas demand)

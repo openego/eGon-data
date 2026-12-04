@@ -19,11 +19,7 @@ import pandas as pd
 
 from egon.data import db
 from egon.data.datasets import load_sources_and_targets
-from egon.data.datasets.ch4_storages import (
-    german_ch4_storages,
-    scale_to_scenario_capacity,
-    store_type,
-)
+from egon.data.datasets.ch4_storages import german_ch4_storages, is_cavern
 from egon.data.datasets.scenario_parameters import get_sector_parameters
 
 # Working gas energy of the German caverns with H2 per that with natural gas
@@ -216,9 +212,8 @@ def converted_cavern_volumes(scn_name):
     """
     Return the H2 working gas of the CH4 caverns converted to H2 per bus
 
-    The cavern volume that leaves the methane system
-    (:py:func:`scale_to_scenario_capacity <egon.data.datasets.ch4_storages.scale_to_scenario_capacity>`)
-    is stored as H2 at the H2_saltcavern bus of its area.
+    The volume of the CH4 caverns in operation in the scenario year is
+    stored as H2 at the H2_saltcavern bus of its area.
 
     Parameters
     ----------
@@ -232,16 +227,10 @@ def converted_cavern_volumes(scn_name):
 
     """
     stores = german_ch4_storages(scn_name)
-    caverns = stores[stores["name"].apply(store_type) == "cavern"]
-    kept = scale_to_scenario_capacity(stores, scn_name)["e_nom"]
+    caverns = stores[stores["name"].apply(is_cavern)]
 
     caverns = gpd.GeoDataFrame(
-        {
-            "e_nom": (
-                caverns["e_nom"] - kept.reindex(caverns.index, fill_value=0)
-            )
-            * CAVERN_H2_ENERGY_RATIO
-        },
+        {"e_nom": caverns["e_nom"] * CAVERN_H2_ENERGY_RATIO},
         geometry=gpd.points_from_xy(caverns["long"], caverns["lat"]),
         crs=4326,
     )
