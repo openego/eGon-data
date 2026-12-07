@@ -139,7 +139,12 @@ class EgonEvMitLgvTrip(Base):
         State of charge at end of event
     charging_demand:
         Energy demand during parking/charging event in kWh (battery
-        side). 0 if no charging takes place.
+        side). 0 if no charging takes place. For the new methodology
+        capped at what the parking window can recharge,
+        `charging_capacity_grid * eta_cp * (park_end - park_start) / 4`.
+    charging_demand_delivered:
+        The delivered `charging_demand` before that cap. New methodology
+        only; NULL for eGon2035.
     park_start:
         Start timestep of parking event (15min interval, e.g. 4 = 1h)
     park_end:
@@ -189,6 +194,7 @@ class EgonEvMitLgvTrip(Base):
     soc_start = Column(REAL)
     soc_end = Column(REAL)
     charging_demand = Column(REAL)
+    charging_demand_delivered = Column(REAL)
     park_start = Column(Integer)
     park_end = Column(Integer)
     drive_start = Column(Integer)

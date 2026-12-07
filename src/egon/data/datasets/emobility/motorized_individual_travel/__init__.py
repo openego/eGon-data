@@ -120,6 +120,7 @@ from egon.data.validation.rules.custom.sanity import (
     MitBusByLevel,
     MitDeficitWithinBattery,
     MitDiagnostics,
+    MitEventDeliverable,
     MitEventArrayReferences,
     MitEventArrayTotal,
     MitEventArrayUseCase,
@@ -610,6 +611,7 @@ def mit_validation_rules():
             tables["ev_trip"],
             "DEFICIT_WITHIN_BATTERY",
         ),
+        (MitEventDeliverable, tables["ev_trip"], "EVENT_DELIVERABLE"),
         (MitLinkParams, "grid.egon_etrago_link", "LINK_PARAMS"),
         (MitBandReachable, "grid.egon_etrago_store", "BAND_REACHABLE"),
         (MitLowflexPair, "grid.egon_etrago_load", "LOWFLEX_PAIR"),
@@ -817,7 +819,7 @@ class MotorizedIndividualTravel(Dataset):
     #:
     name: str = "MotorizedIndividualTravel"
     #:
-    version: str = "0.2.2"
+    version: str = "0.2.3"
 
     def __init__(self, dependencies):
         parallel_tasks = MotorizedIndividualTravel.sources.files[

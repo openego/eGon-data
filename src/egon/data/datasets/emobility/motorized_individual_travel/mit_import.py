@@ -62,6 +62,7 @@ from egon.data.datasets.emobility.motorized_individual_travel.helpers import (
     limit_street_park_time,
     read_geolis_metadata_file,
     read_simbev_metadata_file,
+    simbev_eta_cp,
 )
 from egon.data.datasets.scenario_parameters import get_sector_parameters
 from egon.data.datasets.zensus_vg250 import Vg250Gem
@@ -618,12 +619,16 @@ def import_charging_events() -> None:
     filled from the delivered nameplate power, which is grid-side
     (:data:`EVENT_COLUMN_ALIASES`); `charging_capacity_battery` stays
     NULL. The `park_end` of `street` events is shortened to the window
-    GeoLIS placed them with (:func:`_limit_street_park_end`).
+    GeoLIS placed them with (:func:`_limit_street_park_end`), and the
+    charging demand is capped at what the parking window can recharge
+    (:func:`_cap_charging_demand`); the delivered demand is kept in
+    `charging_demand_delivered`.
     """
     columns = (
         ["scenario"]
         + list(EVENT_COLUMN_MAPPING.values())
         + list(EVENT_COLUMN_ALIASES.keys())
+        + ["charging_demand_delivered"]
     )
 
     for scenario_name in new_scenarios():
@@ -639,8 +644,11 @@ def import_charging_events() -> None:
         )
 
         parquet_file = pq.ParquetFile(input_file(scenario_name, "ev_event"))
+        eta = simbev_eta_cp(scenario_name)
         imported = 0
         shortened = 0
+        capped = 0
+        capped_kwh = 0.0
         orphans = set()
 
         _clear_scenario(_qualified(EgonEvMitLgvTrip), scenario_name)
@@ -662,6 +670,11 @@ def import_charging_events() -> None:
                     continue
                 events, n_shortened = _limit_street_park_end(events)
                 shortened += n_shortened
+                events, delivered, n_capped, kwh = _cap_charging_demand(
+                    events, eta
+                )
+                capped += n_capped
+                capped_kwh += kwh
 
                 orphans.update(
                     set(pc.unique(events.column("ev_id")).to_pylist())
@@ -682,18 +695,20 @@ def import_charging_events() -> None:
                                 )
                             },
                             **{
-                                target: events.column(delivered)
-                                for target, delivered in (
+                                target: events.column(source)
+                                for target, source in (
                                     EVENT_COLUMN_ALIASES.items()
                                 )
                             },
+                            "charging_demand_delivered": delivered,
                         }
                     )
                 )
 
         print(
             f"  Imported {imported} charging events, shortened the parking "
-            f"window of {shortened} street events."
+            f"window of {shortened} street events, capped the charging "
+            f"demand of {capped} events by {capped_kwh:.1f} kWh in total."
         )
         if orphans:
             raise ValueError(
@@ -702,6 +717,41 @@ def import_charging_events() -> None:
                 f"{sorted(orphans)[:10]}). Their vehicle type, and so "
                 f"their battery capacity, is unknown."
             )
+
+
+def _cap_charging_demand(events: pa.Table, eta: float):
+    """Cap the battery-side charging demand of `events` at what their
+    parking window can recharge, `P * eta_cp * (park_end - park_start)`.
+
+    A few delivered events whose charging fills the whole stop need up to
+    0.1 % more than that, the shortened `street` windows up to one
+    timestep more (GeoLIS rounds the window down); such an event cannot
+    be recharged within its stop, which makes the flexibility bands
+    built from it infeasible (eTraGo, eDisGo). An event without power or
+    window can recharge nothing.
+
+    Returns
+    -------
+    tuple
+        The events with the capped `chargingdemand_battery_kWh`, the
+        delivered demand, the number of capped events and the energy
+        removed in kWh
+    """
+    start = events.column("park_start_timesteps").to_numpy().astype("int64")
+    end = events.column("park_end_timesteps").to_numpy().astype("int64")
+    power = events.column("nominal_charging_capacity_kW").to_numpy()
+    delivered = events.column("chargingdemand_battery_kWh")
+    demand = delivered.to_numpy().astype("float64")
+    hours = np.maximum(end - start, 0) * 24 / TIMESTEPS_PER_DAY
+    deliverable = np.nan_to_num(power, nan=0.0).clip(min=0) * eta * hours
+    # A missing demand stays missing (NaN compares False).
+    capped = np.where(demand > deliverable, deliverable, demand)
+    excess = demand[demand > deliverable] - deliverable[demand > deliverable]
+    index = events.schema.get_field_index("chargingdemand_battery_kWh")
+    events = events.set_column(
+        index, "chargingdemand_battery_kWh", pa.array(capped)
+    )
+    return events, delivered, len(excess), float(excess.sum())
 
 
 def _limit_street_park_end(events: pa.Table):

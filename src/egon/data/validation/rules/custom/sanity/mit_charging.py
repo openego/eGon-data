@@ -40,6 +40,9 @@ import numpy as np
 import pandas as pd
 
 import egon.data.config
+from egon.data.validation.rules.custom.sanity.band_feasibility import (
+    band_gaps,
+)
 
 #: Relative tolerance for energies summed in Python and SQL. Measured
 #: deviations are float32 rounding of the stored timeseries.
@@ -66,6 +69,10 @@ ATOL_BAND = 1e-9
 #: all its placements: sorting the ~10 bn starts and ends of a reGon
 #: scenario takes hours. In test mode every location is checked.
 OCCUPANCY_SAMPLE_EVERY = 20
+
+#: Relative tolerance of :class:`MitEventDeliverable`: the capped demand
+#: and the power are stored as float32 (REAL), ~6e-8 relative.
+RTOL_DELIVERABLE = 1e-6
 
 #: Hours of every timeseries.
 N_TIMESTEPS = 8760
@@ -1275,6 +1282,87 @@ class MitDeficitWithinBattery(_MitRule):
         )
 
 
+class MitEventDeliverable(_MitRule):
+    """
+    Check that every charging event can recharge its demand within its
+    stop: ``charging_demand <= charging_capacity_grid * eta_cp *
+    (park_end - park_start) / 4``.
+
+    A charging event that cannot makes every flexibility band built from
+    it infeasible -- the eTraGo store band as well as eDisGo's energy
+    bands, which are built per event. The import caps the delivered
+    demand at this bound (``mit_import._cap_charging_demand``) and keeps
+    it in ``charging_demand_delivered``; the rule also checks that the cap
+    never raised a demand and reports how much it removed.
+    """
+
+    def evaluate_scenario(self, engine, ctx):
+        eta = self._eta_cp(engine)
+        deliverable = (
+            "t.charging_capacity_grid * :eta"
+            " * (t.park_end - t.park_start) / 4.0"
+        )
+        events = self._query(
+            engine,
+            f"""
+            SELECT
+                COUNT(*) AS n,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand
+                        > (1 + {RTOL_DELIVERABLE}) * {deliverable}
+                ) AS above,
+                MAX(t.charging_demand / NULLIF({deliverable}, 0)) AS worst,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand_delivered IS NULL
+                ) AS no_delivered,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand > (1 + {RTOL_DELIVERABLE})
+                        * t.charging_demand_delivered
+                ) AS raised,
+                COUNT(*) FILTER (
+                    WHERE t.charging_demand < t.charging_demand_delivered
+                ) AS capped,
+                SUM(t.charging_demand_delivered - t.charging_demand)
+                    AS capped_kwh,
+                SUM(t.charging_demand_delivered) AS delivered_kwh
+            FROM {TRIP_TABLE} t
+            WHERE t.scenario = :scenario
+            """,
+            eta=eta,
+        ).iloc[0]
+        if not events.n:
+            return self._no_rows(TRIP_TABLE)
+        problems = []
+        if int(events.above):
+            problems.append(
+                f"{int(events.above)} of {int(events.n)} charging events "
+                f"cannot recharge their demand within their stop (up to "
+                f"{float(events.worst):.4f}x)"
+            )
+        if int(events.no_delivered):
+            problems.append(
+                f"{int(events.no_delivered)} events without "
+                f"charging_demand_delivered"
+            )
+        if int(events.raised):
+            problems.append(
+                f"{int(events.raised)} events with a demand above the "
+                f"delivered one"
+            )
+        share = (
+            float(events.capped_kwh) / float(events.delivered_kwh)
+            if events.delivered_kwh
+            else 0.0
+        )
+        return self._problems_result(
+            problems,
+            f"all {int(events.n)} charging events can recharge their demand "
+            f"within their stop; the import capped {int(events.capped)} of "
+            f"them by {float(events.capped_kwh or 0):.1f} kWh "
+            f"({share:.2e} of the delivered demand)",
+        )
+
+
 class MitLinkParams(_MitRule):
     """
     Check the links: ``p_nom > 0``, efficiency = ``eta_cp`` of the
@@ -1391,7 +1479,7 @@ class MitBandReachable(_MitRule):
                 buses=buses[start : start + self.BATCH],
             )
             for row in df.itertuples():
-                shortfall, excess = _band_gaps(
+                shortfall, excess = band_gaps(
                     e_initial=row.e_initial,
                     lower=np.asarray(row.e_min_pu, dtype=float) * row.e_nom,
                     upper=np.asarray(row.e_max_pu, dtype=float) * row.e_nom,
@@ -1417,28 +1505,6 @@ class MitBandReachable(_MitRule):
             ),
             f"all {len(buses)} models can follow their band",
         )
-
-
-def _band_gaps(e_initial, lower, upper, driving, capacity):
-    """
-    Largest shortfall below the lower band of the charge-as-early-as-
-    possible path of a store, and largest excess above the upper band of
-    the path without charging, in its energy unit; both 0 if the band is
-    feasible. After a gap a path continues from the violated bound, so
-    later hours are judged on their own.
-    """
-    full, empty = e_initial, e_initial
-    shortfall, excess = 0.0, 0.0
-    for t in range(len(lower)):
-        full = min(full - driving[t] + capacity[t], upper[t])
-        if full < lower[t]:
-            shortfall = max(shortfall, lower[t] - full)
-            full = lower[t]
-        empty = max(empty - driving[t], lower[t])
-        if empty > upper[t]:
-            excess = max(excess, empty - upper[t])
-            empty = upper[t]
-    return shortfall, excess
 
 
 class MitLowflexPair(_MitRule):

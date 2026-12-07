@@ -228,9 +228,9 @@ def build_timeseries(
     stop = np.maximum(stop, start)
     power = placements.charging_capacity_grid.to_numpy(dtype="float64") / 1e3
     # Each deficit is capped at what its stop can recharge, `P * eta` over
-    # the delivered parking window. A few delivered events whose charging
-    # fills the stop exceed that by up to 0.1 %, enough to make the model
-    # infeasible by some Wh.
+    # the parking window. The import already caps `charging_demand`
+    # (`mit_import._cap_charging_demand`); this only absorbs the float32
+    # rounding of the stored values, so `deficit_capped` stays ~0.
     window = np.maximum(
         placements.park_end.to_numpy(dtype="int64")
         - placements.park_start.to_numpy(dtype="int64"),

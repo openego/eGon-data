@@ -354,6 +354,16 @@ def read_simbev_metadata_file(scenario_name, section):
     return pd.DataFrame.from_dict(meta.get(section, dict()), orient="index")
 
 
+def simbev_eta_cp(scenario_name) -> float:
+    """`eta_cp` of a scenario's simBEV run, from `metadata_simbev_run.json`.
+
+    The value is a string in `config.basic` (`"0.9"`), cf.
+    :class:`.db_classes.EgonEvMitLgvMetadata`.
+    """
+    with open(simbev_metadata_path(scenario_name)) as f:
+        return float(json.load(f)["config"]["basic"]["eta_cp"])
+
+
 def read_geolis_metadata_file(scenario_name):
     """Read the run configuration of the GeoLIS run of a scenario.
 
