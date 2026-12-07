@@ -1938,7 +1938,7 @@ class HgvScenarioCoverage(_HgvRule):
             "load": f"FROM {LOAD_TABLE} x WHERE x.carrier = '{c['load']}'",
         }[base]
         if component.endswith("_timeseries"):
-            table, ts_table, id_col = COMPONENTS[base]
+            _, ts_table, id_col = COMPONENTS[base]
             return f"""
             SELECT t.scn_name, count(*) AS n_rows
             FROM {ts_table} t
@@ -1997,7 +1997,7 @@ class HgvOrphanTimeseries(_HgvRule):
 
     def get_query(self, ctx):
         parts = []
-        for name, (table, ts_table, id_col) in COMPONENTS.items():
+        for table, ts_table, id_col in COMPONENTS.values():
             parts.append(
                 f"""
             SELECT '{ts_table}' AS ts_table, count(*) AS n_orphans

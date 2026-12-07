@@ -48,13 +48,13 @@ def band_gaps(e_initial, lower, upper, driving, capacity):
     capacity = np.asarray(capacity, dtype=float)
     full, empty = float(e_initial), float(e_initial)
     shortfall, excess = 0.0, 0.0
-    for t in range(len(lower)):
-        full = min(full - driving[t] + capacity[t], upper[t])
-        if full < lower[t]:
-            shortfall = max(shortfall, lower[t] - full)
-            full = lower[t]
-        empty = max(empty - driving[t], lower[t])
-        if empty > upper[t]:
-            excess = max(excess, empty - upper[t])
-            empty = upper[t]
+    for lo, hi, drive, cap in zip(lower, upper, driving, capacity):
+        full = min(full - drive + cap, hi)
+        if full < lo:
+            shortfall = max(shortfall, lo - full)
+            full = lo
+        empty = max(empty - drive, lo)
+        if empty > hi:
+            excess = max(excess, empty - hi)
+            empty = hi
     return shortfall, excess
