@@ -87,18 +87,21 @@ MIN_SITES = {
     for scn in SCENARIO_MAP
 }
 
-#: Annual energy per scenario and location type in MWh, measured on full
-#: runs (2026-10-16). For Everything it equals the national targets of the
-#: input data (HGV_Scenario.csv: depot and highway charging, N2 + N3 +
-#: N3S). Highway is day plus night energy.
+#: Annual energy per scenario and location type in MWh, for the input data
+#: of 2026-11-25 (scenario totals from the approved Szenariorahmen 2025).
+#: For Everything it equals the national targets of the input data
+#: (HGV_Scenario.csv: depot and highway charging, N2 + N3 + N3S), as
+#: measured on the Germany run of 2026-11-29. For Schleswig-Holstein it is
+#: the sum over the input sites within the boundary. Highway is day plus
+#: night energy.
 ANNUAL_ENERGY_MWH = {
     "reGon2037": {
-        "Schleswig-Holstein": {"depot": 884_317, "highway": 238_535},
-        "Everything": {"depot": 32_615_385, "highway": 7_384_615},
+        "Schleswig-Holstein": {"depot": 708_722, "highway": 186_891},
+        "Everything": {"depot": 26_101_400, "highway": 5_785_800},
     },
     "reGon2045": {
-        "Schleswig-Holstein": {"depot": 840_738, "highway": 665_414},
-        "Everything": {"depot": 30_900_000, "highway": 20_600_000},
+        "Schleswig-Holstein": {"depot": 998_434, "highway": 765_417},
+        "Everything": {"depot": 36_138_900, "highway": 23_695_900},
     },
 }
 
