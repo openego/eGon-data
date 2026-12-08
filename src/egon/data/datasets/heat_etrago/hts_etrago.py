@@ -114,9 +114,10 @@ def hts_to_etrago(scenario):
                 AND carrier = 'CH4'
                 """)
 
-            # Only MV grids with gas boiler demand. Scenarios without gas
-            # boilers (e.g. reGon2045) only have time series of zeros here
-            # and no CH4 buses in Germany.
+            # Only MV grids with gas boiler demand. HeatPumpsCascade writes
+            # no CH4 time series for grids without gas boilers anymore, this
+            # is a safeguard. Scenarios without gas boilers (e.g. reGon2045)
+            # have no CH4 buses in Germany.
             ind_time_series = ind_time_series[
                 ind_time_series.dist_aggregated_mw.apply(sum) > 0
             ]
