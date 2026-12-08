@@ -282,6 +282,12 @@ Bug Fixes
 * Fix the OSM download failing with ``HTTP Error 308``: update the
   Geofabrik URLs to their new location
   `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
+* Fix NaN heat demand time series of district heating grids and missing CTS
+  heat demand in Cochem-Zell and Rhein-Hunsrück-Kreis: rename the outdated
+  NUTS3 codes of the CTS heat profiles (DEB16, DEB19) to the current ones
+  (DEB1C, DEB1D) and raise if a census cell gets no CTS heat profile.
+  Affected datasets: HeatTimeSeries
+  `#1597 <https://github.com/openego/eGon-data/issues/1597>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
