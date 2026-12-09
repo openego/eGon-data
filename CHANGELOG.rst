@@ -125,6 +125,23 @@ Changed
   with more resistive heaters than the target. Affected datasets:
   ScenarioParameters, HeatSupply, HeatPumpsCascade, HeatEtrago
   `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
+* Take the targets of large heat pumps and electric boilers in district
+  heating for reGon2037 and reGon2045 from the NEP 2025 (2nd draft,
+  table 4, scenario C: 8.3 / 9.8 GW heat pumps, 13.8 / 13.5 GW electric
+  boilers) instead of the "Kurzstudie_KWK" sheet, which gave 1.2 GW each
+  for both scenarios. The values are read from the new rows
+  "Grosswaermepumpen" and "Elektrokessel" of the NEP sheets in
+  NEP_V2025_scnC2037.xlsx, which needs the updated data bundle. Solar and
+  geothermal targets are unchanged. Affected datasets: ScenarioCapacities;
+  HeatSupply and downstream have to be rerun
+  `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
+* Lower the estimated full load hours of CHP plants in the district heating
+  cascade from 8760 h to 2000 h for all scenarios (Evaluierung der KWK
+  2026, AGFW-Hauptbericht 2024). With 8760 h, CHP plants covered the whole
+  demand of many small and medium grids, so these got no heat pumps. The
+  value only changes the distribution of the targets to the grids, not
+  their sums. Affected datasets: HeatSupply
+  `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
 * Skip the ``rural_gas_boiler`` loads in HtsEtragoTable when there is no
   gas boiler demand, as in reGon2045 without German CH4 buses, instead of
   failing with a KeyError. Affected datasets: HtsEtragoTable
