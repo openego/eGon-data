@@ -282,6 +282,19 @@ Bug Fixes
 * Fix the OSM download failing with ``HTTP Error 308``: update the
   Geofabrik URLs to their new location
   `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
+* The CHP extension copies existing CHPs < 10 MW as templates for new
+  units. For both district heating and industry the template pool was not
+  limited to the federal state: the industry query had no spatial filter
+  and the district heating query cross-joined all CHPs with the state's
+  district heating areas without a join condition. The pool also
+  contained biomass CHPs, CHPs from the NEP list and units added by the
+  extension itself, so results depended on the order of the parallel
+  per-state tasks.
+  Adds ``select_template_chp()``, which selects only gas CHPs with MaStR as
+  el. capacity source located in the federal state, with a fallback to
+  all of Germany if a state has none. Carrier and capacity limit are
+  module-level constants.
+  `#1607 <https://github.com/openego/eGon-data/issues/1607>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
