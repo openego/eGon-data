@@ -602,7 +602,7 @@ class HeatPumpsCascade(Dataset):
     # capacities HeatEtrago inserts and the time series HtsEtragoTable
     # inserts, and a dataset only reruns when its own version changes.
     #:
-    version: str = "0.0.14"
+    version: str = "0.0.16"
 
     def __init__(self, dependencies):
         def dyn_parallel_tasks_2035(scenario):
@@ -2931,6 +2931,13 @@ def determine_hp_cap_peak_load_mvgd_ts_2035(mvgd_ids, scenario):
                 ],
             }
         )
+
+        # No time series of zeros for grids without gas boilers (e.g. all
+        # grids in reGon2045)
+        if df_mvgd_ts_2035_gas.sum() == 0:
+            df_heat_mvgd_ts = df_heat_mvgd_ts[
+                df_heat_mvgd_ts.carrier != "CH4"
+            ]
 
         if shares is not None:
             # electrical resistive heater capacity per building in MW
