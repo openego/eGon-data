@@ -295,6 +295,11 @@ Bug Fixes
   all of Germany if a state has none. Carrier and capacity limit are
   module-level constants.
   `#1607 <https://github.com/openego/eGon-data/issues/1607>`_
+* Fix the demand update of industrial areas in the small CHP extension:
+  areas are selected by electricity demand, but the demand was reduced by
+  the thermal output of the new CHP. It is now reduced by the electrical
+  output (el. capacity times full load hours)
+  `#1607 <https://github.com/openego/eGon-data/issues/1607>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================

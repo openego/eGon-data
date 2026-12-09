@@ -401,6 +401,8 @@ def extension_to_areas(
                         selected_chp.th_capacity * flh
                     )
                 else:
+                    # Industrial areas are selected by electricity demand,
+                    # so subtract the el. output (eGon2035 keeps th. output)
                     areas.loc[
                         areas.index[
                             areas.osm_id == selected_areas.osm_id.values[0]
@@ -408,6 +410,8 @@ def extension_to_areas(
                         "demand",
                     ] -= (
                         selected_chp.th_capacity * flh
+                        if scenario == "eGon2035"
+                        else selected_chp.el_capacity * flh
                     )
                 areas = areas[areas.demand > 0]
             else:
