@@ -142,6 +142,15 @@ Changed
   value only changes the distribution of the targets to the grids, not
   their sums. Affected datasets: HeatSupply
   `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
+* Skip the ``rural_gas_boiler`` loads in HtsEtragoTable when there is no
+  gas boiler demand, as in reGon2045 without German CH4 buses, instead of
+  failing with a KeyError. Affected datasets: HtsEtragoTable
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
+* Write no ``CH4`` time series of zeros for MV grids without gas boilers
+  in demand.egon_etrago_timeseries_individual_heating.
+  SANITY_HP_TIMESERIES_COVERAGE no longer requires a ``CH4`` series per
+  MV grid. Affected datasets: HeatPumpsCascade
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
 * Changes to improve the matching of the Kraftwerksliste from the NEP
   and the corresponding MaStR-data for CHP. 
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
