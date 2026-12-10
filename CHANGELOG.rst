@@ -107,7 +107,7 @@ Changed
 -------
 
 * Changes to improve the matching of the Kraftwerksliste from the NEP
-  and the corresponding MaStR-data for CHP. 
+  and the corresponding MaStR-data for CHP.
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
 * Determine residential buildings by intersecting OSM buildings with
   ETHOS.BUILDA instead of filtering by OSM tags alone, keeping the ETHOS
@@ -301,7 +301,7 @@ Bug Fixes
   location ids before the import, and delete eTraGo links orphaned by a
   crashed run
   `#1460 <https://github.com/openego/eGon-data/issues/1460>`_
-* Fixes distribution of small heat pumps due to incremental small heat demands 
+* Fixes distribution of small heat pumps due to incremental small heat demands
   by implementing a minimal heat demand for the installation of a heat pump
   `#1496 <https://github.com/openego/eGon-data/issues/1496>`_
 * Fix URL of BASt traffic data
@@ -418,6 +418,11 @@ Bug Fixes
   German bus, including HGVCharging's on its ``HGV_charger`` buses. It now
   deletes only stores on MIV's own ``Li_ion`` buses
   `#1526 <https://github.com/openego/eGon-data/issues/1526>`_
+* Fix residential buildings missing from ``osm_buildings_filtered`` since
+  ETHOS.BUILDA, which ding0 and eDisGo dropped together with their demand,
+  heat pumps and PV rooftop: they are now added to it, and a validation
+  checks the subset relation
+  `#1574 <https://github.com/openego/eGon-data/issues/1574>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
