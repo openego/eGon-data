@@ -535,7 +535,7 @@ def match_real_batteries_to_buildings(scenario):
 
     cbat_pbat_ratio = get_sector_parameters("electricity", scenario)[
         "efficiency"
-    ]["battery"]["max_hours"]
+    ]["home_battery"]["max_hours"]
 
     return pd.DataFrame(
         {
@@ -585,7 +585,7 @@ def allocate_home_batteries_to_buildings():
         """
         cbat_pbat_ratio = get_sector_parameters("electricity", scenario)[
             "efficiency"
-        ]["battery"]["max_hours"]
+        ]["home_battery"]["max_hours"]
 
         home_batteries_df = db.select_dataframe(sql)
 
