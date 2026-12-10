@@ -181,6 +181,11 @@ home_batteries_per_scenario`) to individual buildings.
     (carrier ``home_battery``). This rule checks that both aggregate to
     the same power (``p_nom``/``el_capacity``, in MW) per bus.
 
+    Real units without a building (above 1 MW or in a grid without a free
+    pv building, see :func:`egon.data.datasets.storages.home_batteries.\
+assign_real_home_batteries_to_buildings`) are only in supply.egon_storages
+    and are therefore left out on that side.
+
     A per-bus mismatch above ``atol`` fails; a bus present in only one of
     the two tables also fails.
 
@@ -213,6 +218,10 @@ home_batteries_per_scenario`) to individual buildings.
             SELECT scenario, bus_id, SUM(el_capacity) AS storage_p_nom
             FROM supply.egon_storages
             WHERE carrier = 'home_battery'
+            AND (
+                sources ->> 'el_capacity' IS DISTINCT FROM 'MaStR'
+                OR building_id IS NOT NULL
+            )
             GROUP BY scenario, bus_id
         ),
         buildings AS (
