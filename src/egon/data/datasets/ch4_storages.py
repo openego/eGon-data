@@ -8,9 +8,9 @@ PyPSA stores and are not extendable.
 
 """
 
-from pathlib import Path
-from telnetlib import GA
 import ast
+import re
+import unicodedata
 
 import geopandas
 import numpy as np
@@ -23,7 +23,57 @@ from egon.data.datasets.gas_grid import (
     ch4_nodes_number_G,
     define_gas_nodes_list,
 )
-from egon.data.datasets.scenario_parameters import get_sector_parameters
+from egon.data.datasets.scenario_parameters import get_scenario_year
+
+# German cavern storage sites (INES/DVGW/BVEG 2022, Anhang 1, p. 221-222);
+# they are converted to H2 stores
+CAVERN_SITES = (
+    "bad lauchstaedt",
+    "bernburg",
+    "lesum",
+    "empelde",
+    "epe",
+    "etzel",
+    "harsefeld",
+    "huntorf",
+    "jemgum",
+    "jengum",
+    "katharina",
+    "kiel",
+    "kraak",
+    "krummhoern",
+    "nuettermoor",
+    "peckensen",
+    "reckrod",
+    "ruedersdorf",
+    "stassfurt",
+    "xanten",
+)
+
+
+def is_cavern(name):
+    """
+    Return True if the gas store is a cavern, from its name
+
+    Parameters
+    ----------
+    name : str
+        Name of the store in the SciGRID_gas data
+
+    Returns
+    -------
+    bool
+
+    """
+    name = (
+        unicodedata.normalize("NFKD", str(name))
+        .encode("ascii", "ignore")
+        .decode()
+        .lower()
+    )
+    name = re.sub(r"[^a-z0-9]+", " ", name).strip()
+
+    return any(site in name for site in CAVERN_SITES)
 
 
 class CH4Storages(Dataset):
@@ -31,12 +81,11 @@ class CH4Storages(Dataset):
     Inserts the gas stores in Germany
 
     Inserts the non extendable gas stores in Germany into the database
-    for the scnenarios eGon2035 and eGon100RE using the function
-    :py:func:`insert_ch4_storages`.
+    for the scenarios with a CH4 grid, using the function
+    :py:func:`insert_ch4_stores` once per scenario.
 
     *Dependencies*
-      * :py:class:`GasAreaseGon2035 <egon.data.datasets.gas_areas.GasAreaseGon2035>`
-      * :py:class:`GasAreaseGon100RE <egon.data.datasets.gas_areas.GasAreaseGon100RE>`
+      * :py:class:`GasAreas <egon.data.datasets.gas_areas.GasAreas>`
       * :py:class:`GasNodesAndPipes <egon.data.datasets.gas_grid.GasNodesAndPipes>`
 
     *Resulting tables*
@@ -48,7 +97,7 @@ class CH4Storages(Dataset):
     #:
     name: str = "CH4Storages"
     #:
-    version: str = "0.0.4"
+    version: str = "0.0.5"
 
     sources = DatasetSources(
         files={
@@ -69,16 +118,51 @@ class CH4Storages(Dataset):
             name=self.name,
             version=self.version,
             dependencies=dependencies,
-            tasks=(insert_ch4_storages),
-            # tasks=(notasks),
+            tasks=(insert_ch4_storages,),
+            # Gas validation rules (#1526)
+            validation=self.validation_rules(),
+            proceed_on_validation_failure=True,
         )
 
+    @staticmethod
+    def validation_rules():
+        """
+        Return the validation rules of the dataset
 
-def notasks():
-    return None
+        Returns
+        -------
+        dict
+            Validation rules per validation task
+
+        """
+        from egon.data.validation.rules.custom.sanity.gas import (
+            GasComponentTotal,
+            for_each_scenario,
+        )
+
+        return {
+            "sanity": [
+                *for_each_scenario(
+                    GasComponentTotal,
+                    "SANITY_GAS_CH4_STORES_DE_E_NOM",
+                    table="grid.egon_etrago_store",
+                    carriers=["CH4"],
+                    measure=("sum", "e_nom"),
+                    rtol=0.01,
+                    expected={
+                        "status2024": 0,
+                        "reGon2037": {
+                            "Schleswig-Holstein": 2277.070,
+                            "Everything": 129348370.164,
+                        },
+                        "reGon2045": 0,
+                    },
+                ),
+            ],
+        }
 
 
-def import_installed_ch4_storages(scn_name):
+def german_ch4_storages(scn_name):
     """
     Defines list of CH4 stores from the SciGRID_gas data
 
@@ -106,7 +190,7 @@ def import_installed_ch4_storages(scn_name):
         storage_file,
         delimiter=";",
         decimal=".",
-        usecols=["lat", "long", "country_code", "param", "method"],
+        usecols=["name", "lat", "long", "country_code", "param", "method"],
     )
 
     Gas_storages_list = Gas_storages_list[
@@ -150,6 +234,38 @@ def import_installed_ch4_storages(scn_name):
         total_german_cap - german_cap_source
     ) / len(ch4_estimated)
 
+    # Remove the storage units out of operation in the scenario year
+    year = get_scenario_year(scn_name)
+    Gas_storages_list = Gas_storages_list[
+        Gas_storages_list["end_year"] >= year
+    ]
+
+    return Gas_storages_list
+
+
+def import_installed_ch4_storages(scn_name):
+    """
+    Return the CH4 stores of the scenario attached to their CH4 bus
+
+    The stores of :py:func:`german_ch4_storages` without the caverns,
+    which are converted to H2 stores.
+
+    Parameters
+    ----------
+    scn_name : str
+        Name of the scenario
+
+    Returns
+    -------
+    Gas_storages_list :
+        Dataframe containing the CH4 store units in Germany
+
+    """
+    Gas_storages_list = german_ch4_storages(scn_name)
+    Gas_storages_list = Gas_storages_list[
+        ~Gas_storages_list["name"].apply(is_cavern)
+    ]
+
     # Cut data to federal state if in testmode
     boundary = settings()["egon-data"]["--dataset-boundary"]
     if boundary != "Everything":
@@ -175,11 +291,6 @@ def import_installed_ch4_storages(scn_name):
         Gas_storages_list = Gas_storages_list[
             Gas_storages_list["NUTS1"].isin([map_states[boundary], np.nan])
         ]
-
-    # Remove unused storage units
-    Gas_storages_list = Gas_storages_list[
-        Gas_storages_list["end_year"] >= 2035
-    ]
 
     Gas_storages_list = Gas_storages_list.rename(
         columns={"lat": "y", "long": "x"}
@@ -216,6 +327,7 @@ def import_installed_ch4_storages(scn_name):
             "geom",
             "bus_id",
             "method_cap",
+            "name",
         ]
     )
 
@@ -231,9 +343,6 @@ def import_ch4_grid_capacity(scn_name):
     estimation of the Bundesnetzagentur) is split uniformly between
     all the German gas nodes of the grid (without consideration of the
     capacities of the pipes).
-    In eGon100RE, the storage capacity of the grid is split between H2
-    and CH4 stores, with the same share as the pipeline capacities (value
-    calculated in the p-e-s run).
 
     Parameters
     ----------
@@ -265,15 +374,7 @@ def import_ch4_grid_capacity(scn_name):
 
     # Add missing column
     Gas_storages_list["bus"] = Gas_storages_list["bus_id"]
-    if scn_name == "eGon100RE":
-        Gas_storages_list["e_nom"] = Store_capacity * (
-            1
-            - get_sector_parameters("gas", scn_name)[
-                "retrofitted_CH4pipeline-to-H2pipeline_share"
-            ]
-        )
-    else:
-        Gas_storages_list["e_nom"] = Store_capacity
+    Gas_storages_list["e_nom"] = Store_capacity
 
     # Remove useless columns
     Gas_storages_list = Gas_storages_list.drop(columns=["bus_id", "geom"])
@@ -357,9 +458,10 @@ def insert_ch4_storages():
     Overall function to import non extendable gas stores in Germany
 
     This function inserts the methane stores in Germany for the
-    scenarios eGon2035 and eGon100RE by using the function
+    scenarios with a CH4 grid by using the function
     :py:func:`insert_ch4_stores` and has no return.
 
     """
-    insert_ch4_stores("eGon2035")
-    insert_ch4_stores("eGon100RE")
+    for scn_name in config.settings()["egon-data"]["--scenarios"]:
+        if "status" not in scn_name and scn_name != "reGon2045":
+            insert_ch4_stores(scn_name)

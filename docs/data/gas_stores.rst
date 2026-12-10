@@ -1,59 +1,60 @@
-Hydrogen stores
-~~~~~~~~~~~~~~~
-
-In both scenarios is there the option to store hydrogen. In the scenario
-eGon2035, these potentials are modelled only in Germany, because the hydrogen
-sector is not modelled in the neighboring countries.
-Hydrogen is stored either in steel tanks (*overground storage*) or in saltcavern
-(*underground storage*), which are modelled by PyPSA *stores*. The technical 
-parameters (investment and marginal costs, efficiency, lifetime) comes
-from the PyPSA technology data [technoData]_. The steel tank storage potentials
-are not limited. On the contrary, the saltcavern storage potentials do have
-an upper boundary.
-
-In Germany
-""""""""""
-
-The saltcavern potentials are located at the intersection between the power
-substations and the adapted saltcavern surface areas, defined in the InSpEE-DS
-report from the Bundesanstalt für Geowissenschaften und Rohstoffe [BGR]_.
-These potentials, identical in the both scenarios, are represented in the
-figure below.
-
-.. image:: images/H2_underground_stores_withTitle.png
-   :width: 400
-
-The implementation of these data is detailed in the :py:mod:`hydrogen_etrago.storage
-<egon.data.datasets.hydrogen_etrago.storage>` page of our documentation.
-
-In eGon100RE, the retrofitted hydrogen grid can also be used as storage,
-with unvariable capacity. This implementation is detailed in the 
-:py:mod:`grid_storage <egon.data.datasets.ch4_storages>` page of our documentation.
-
-In the neighboring countries
-""""""""""""""""""""""""""""
-
-In the scenario eGon100RE the hydrogen storage potentials in the neighboring
-countries are taken directly from the PyPSA-eur-sec run.
-
 Methane stores
 ~~~~~~~~~~~~~~
 
-The methane stores are modelled as PyPSA *stores* and they are invariable.
-In Germany, two types of methane stores are modelled:
+Methane is stored in underground storage sites and in the grid (line pack).
+Both are PyPSA *stores* with an invariable capacity. The status quo scenario
+(one CH4 bus for Germany) has no methane stores.
 
-* the underground caverns: capacities from SciGRID_gas [SciGRID_gas]_,
-* the storage capacity of the German gas grid.
+**Underground storage in Germany.** The sites of SciGRID_gas [SciGRID_gas]_
+in operation in the scenario year, with their working gas volume (the sites
+without a volume in SciGRID_gas share the rest of the German total of GIE,
+2021). The cavern sites of the site list of the INES study [INES2022]_
+(Anhang 1) are converted to hydrogen stores (see below) and are not methane
+stores; Bad Lauchstädt, which has both, counts as a cavern site. The pore
+storage sites and the anonymous entries of SciGRID_gas stay methane stores.
+reGon2045 has no methane stores, as it has no methane system in Germany.
 
-The storage capacity of the gas grid (130 GWh according to the Bundesnetzagentur
-[Bna]_) is uniformly distributed between all the methane nodes in Germany
-in the scenario eGon2035.
-In the scenario eGon100RE, the retrofitted hydrogen grid take a share of
-this storage capacity over.
+**Line pack.** The line pack of the whole German grid [Bna]_ is distributed
+equally over the German CH4 buses. reGon2045 has no methane grid in Germany
+and so no line pack.
 
-The implementation of the methane storage in the data model is detailed in the
-:py:mod:`ch4_storages <egon.data.datasets.ch4_storages>` page of our documentation.
+**Abroad**, the methane storage capacities per country come from SciGRID_gas.
 
-In the neighboring countries, the methane store capacities from SciGRID_gas [SciGRID_gas]_
-are used in the eGon2035 scenario and data from PyPSA-eur-sec are used in
-the eGon100RE scenario.
+The implementation is detailed in :py:mod:`ch4_storages <egon.data.datasets.ch4_storages>`.
+
+Hydrogen stores
+~~~~~~~~~~~~~~~
+
+Hydrogen is stored in steel tanks (``H2_overground``, at every ``H2_grid`` and
+``H2`` bus, not limited) and in salt caverns (``H2_underground``). Both are
+extendable PyPSA *stores* with costs from the technology data [technoData]_.
+The status quo scenario has no hydrogen stores.
+
+The salt cavern potential lies at the intersection of the substations and the
+salt structures suitable for caverns of the InSpEE-DS study [BGR]_; it is the
+upper limit of the store (``e_nom_max``) at an ``H2_saltcavern`` bus, which is
+connected to the nearest ``H2_grid`` bus. The potential is not reduced by the
+methane caverns converted to hydrogen.
+
+**Converted methane caverns.** The volume of the methane caverns (see above)
+is stored as hydrogen in a not extendable
+``H2_underground`` store at the ``H2_saltcavern`` bus of its area: the
+methane working gas of the site times the ratio of the working gas energy of
+the German caverns with hydrogen to that with natural gas, both on the lower
+heating value ([INES2022]_, Tabelle 44). It shares the link to the grid with
+the potential of new caverns at that bus (see below).
+
+The link to the grid is extendable from zero, without a limit of its own, at
+the cost of a hydrogen pipeline of its length [technoData]_. The withdrawal
+of all links together is limited to the storage capacity of
+scenario 2 of the NEP Gas und Wasserstoff 2025 [NEP_GasH2_2025]_ (Tabellen 20,
+21, 34 and 35), including the additional withdrawal of the load case
+"Dunkelflaute", on the lower heating value: the gas parameter
+``max_H2_storage_withdrawal``, one limit for Germany. The injection of each
+link is limited to the ratio of injection to withdrawal in the NEP
+(``p_max_pu``). The NEP gives no working gas volume, so beyond the converted
+caverns the volume of the stores is left to the optimisation within the
+potential.
+
+The implementation is detailed in :py:mod:`hydrogen_etrago.storage
+<egon.data.datasets.hydrogen_etrago.storage>`.
