@@ -159,7 +159,7 @@ Changed
   capacity; batteries above 1 MW get no building; bus and building are
   stored in ``supply.egon_storages``, rows without capacity are no longer
   written
-  `#XXXX <https://github.com/openego/eGon-data/issues/XXXX>`_
+  `#1609 <https://github.com/openego/eGon-data/issues/1609>`_
 
 
 Bug Fixes
