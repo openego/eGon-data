@@ -321,6 +321,14 @@ def assign_real_home_batteries_to_buildings(batteries, scenario):
         """,
         index_col="building_id",
     )
+    n_missing = buildings["capacity"].isna().sum()
+    if n_missing > 0:
+        raise ValueError(
+            f"Scenario {scenario}: {n_missing} pv rooftop buildings without "
+            f"capacity in {sources.tables['pv_roof_building']}, the "
+            f"assignment of home batteries needs the pv capacity of each "
+            f"building."
+        )
 
     # Real pv plants of these buildings and their MaStR ids
     pv = db.select_dataframe(

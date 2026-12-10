@@ -976,12 +976,15 @@ def allocate_battery_storage(scn_name):
         "%Y-%m-%d %H:%M:%S"
     )
 
+    # Fixed order, the random assignment of home batteries to buildings
+    # depends on it (reproducible results for the same random seed)
     sql = f"""
         SELECT gens_id AS source_id, capacity AS el_capacity, voltage_level,
                bus_id, commissioning_date, decommissioning_date,
                location_mastr_id, operator_mastr_id, geom
         FROM {Storages.sources.tables['mastr_storage']}
         WHERE technology = 'Batterie'
+        ORDER BY gens_id
     """
     mastr = db.select_geodataframe(sql, geom_col="geom", epsg=4326)
 
