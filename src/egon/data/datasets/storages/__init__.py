@@ -25,6 +25,7 @@ from egon.data.datasets.power_plants.pv_rooftop_buildings import (
 from egon.data.datasets.scenario_parameters import get_sector_parameters
 from egon.data.datasets.storages.home_batteries import (
     allocate_home_batteries_to_buildings,
+    assign_real_home_batteries_to_buildings,
 )
 from egon.data.datasets.storages.pumped_hydro import (
     apply_voltage_level_thresholds,
@@ -65,6 +66,9 @@ class EgonStorages(Base):
     commissioning_date = Column(DateTime)
     scenario = Column(String)
     geom = Column(Geometry("POINT", 4326))
+    # Building of real MaStR home batteries (carrier 'home_battery'), see
+    # home_batteries.assign_real_home_batteries_to_buildings()
+    building_id = Column(Integer, nullable=True)
 
 
 class Storages(Dataset):
@@ -85,6 +89,8 @@ class Storages(Dataset):
             # Added for home_batteries.py
             "etrago_storage": "grid.egon_etrago_storage",
             "pv_roof_building": "supply.egon_power_plants_pv_roof_building",
+            "mastr_pv": "supply.egon_power_plants_pv",
+            "mastr_storage": "supply.egon_power_plants_storage",
         },
     )
     targets = DatasetTargets(
@@ -129,7 +135,7 @@ class Storages(Dataset):
     #:
     name: str = "Storages"
     #:
-    version: str = "0.0.17"
+    version: str = "0.0.18"
 
     def __init__(self, dependencies):
         super().__init__(
@@ -761,9 +767,9 @@ def home_batteries_per_scenario(scenario):
     ``max(target - real_total, 0)``, where ``real_total`` is the real
     capacity of all MaStR home batteries of the scenario. Real plus modeled
     capacity thus matches the target exactly; real capacities stay
-    unchanged. Grids without a free pv building (pv buildings <= real
-    batteries) get no residual, their share is redistributed to the other
-    grids by the same scaling.
+    unchanged. Grids without a free pv building (every pv building carries
+    a real battery already) get no residual, their share is redistributed
+    to the other grids by the same scaling.
 
     Status quo scenarios get no modeled capacity: they consist of the MaStR
     home batteries only, like every other technology in the status quo. The
@@ -843,31 +849,35 @@ def home_batteries_per_scenario(scenario):
     )
     battery = battery.drop(columns=["real_capacity"])
 
-    # Grids where every pv building already carries a real battery
-    # (pv buildings <= real batteries) cannot take a modeled residual in
-    # allocate_home_batteries_to_buildings(); their share is redistributed
-    # to the other grids by the scaling below.
+    # Grids where every pv building already carries a real battery cannot
+    # take a modeled residual in allocate_home_batteries_to_buildings();
+    # their share is redistributed to the other grids by the scaling below.
+    # Occupied buildings are counted instead of real batteries, because
+    # several real batteries can share one building (same MaStR location or
+    # operator, see allocate_battery_storage()). The building of a real
+    # battery is always located at the bus of the battery.
     n_pv = db.select_dataframe(f"""
         SELECT bus_id AS bus, COUNT(DISTINCT building_id) AS n_pv
         FROM {Storages.sources.tables['pv_roof_building']}
         WHERE scenario = '{scenario}'
         GROUP BY bus_id;
         """)
-    n_real = db.select_dataframe(f"""
-        SELECT bus_id AS bus, COUNT(*) AS n_real
+    n_occupied = db.select_dataframe(f"""
+        SELECT bus_id AS bus, COUNT(DISTINCT building_id) AS n_occupied
         FROM {Storages.targets.tables['storages']}
         WHERE carrier = 'home_battery'
         AND scenario = '{scenario}'
         AND sources ->> 'el_capacity' = 'MaStR'
+        AND building_id IS NOT NULL
         GROUP BY bus_id;
         """)
     counts = (
         battery[["bus"]]
         .merge(n_pv, on="bus", how="left")
-        .merge(n_real, on="bus", how="left")
+        .merge(n_occupied, on="bus", how="left")
         .fillna(0)
     )
-    blocked = (counts["n_pv"] <= counts["n_real"]).values
+    blocked = (counts["n_pv"] - counts["n_occupied"] <= 0).values
     if blocked.any():
         logger.info(
             f"Scenario {scenario}: {blocked.sum()} grid(s) without free pv "
@@ -907,6 +917,10 @@ def home_batteries_per_scenario(scenario):
                 f"battery capacity could not be allocated to any grid."
             )
 
+    # Grids without residual (blocked or real capacity above their share)
+    # get no row instead of a row with 0 MW
+    battery = battery.loc[battery["p_nom_min"] > 0].copy()
+
     battery["carrier"] = "home_battery"
     battery["scenario"] = scenario
 
@@ -939,6 +953,9 @@ def allocate_battery_storage(scn_name):
       * 'home_battery' (voltage_level 6, 7 - LV / building-connected) - carried
         forward into all scenarios, aged with the scenario-specific assumed
         battery storage lifetime (see determine_end_of_life_gens() below).
+        Each unit up to 1 MW is assigned to a building with pv rooftop
+        plants of its scenario, which also sets its bus (see
+        home_batteries.assign_real_home_batteries_to_buildings()).
       * 'BESS' (voltage_level 1-5 - MV and above, grid-scale battery energy
         storage systems, not tied to individual buildings) - like
         home_battery, real capacity is now aged and carried forward into
@@ -959,10 +976,11 @@ def allocate_battery_storage(scn_name):
         "%Y-%m-%d %H:%M:%S"
     )
 
-    sql = """
+    sql = f"""
         SELECT gens_id AS source_id, capacity AS el_capacity, voltage_level,
-               bus_id, commissioning_date, decommissioning_date, geom
-        FROM supply.egon_power_plants_storage
+               bus_id, commissioning_date, decommissioning_date,
+               location_mastr_id, operator_mastr_id, geom
+        FROM {Storages.sources.tables['mastr_storage']}
         WHERE technology = 'Batterie'
     """
     mastr = db.select_geodataframe(sql, geom_col="geom", epsg=4326)
@@ -999,13 +1017,25 @@ def allocate_battery_storage(scn_name):
     ).rename(columns={"capacity": "el_capacity"})
     mastr = mastr.loc[~mastr.end_of_life].drop(columns=["age", "end_of_life"])
 
+    # Units without capacity are not written, they would only occupy a
+    # building in assign_real_home_batteries_to_buildings()
+    no_capacity = ~(mastr["el_capacity"] > 0)
+    if no_capacity.any():
+        logger.info(
+            f"Scenario {scn_name}: {no_capacity.sum()} battery unit(s) "
+            f"without capacity dropped."
+        )
+        mastr = mastr.loc[~no_capacity]
+
     mastr["carrier"] = "BESS"
     mastr.loc[mastr.voltage_level.isin([6, 7]), "carrier"] = "home_battery"
 
     # Units outside of all mv grid districts get bus_id -1 in the MaStR
     # import (power_plants/mastr.py) and would be lost in eTraGo and in
     # egon_home_batteries. Assign them to the nearest mv grid district
-    # within MAX_DISTANCE_TO_MV_GRID, drop the others.
+    # within MAX_DISTANCE_TO_MV_GRID, drop the others. This is done before
+    # the assignment of home batteries to buildings below, which searches
+    # for free pv buildings in the grid of the battery.
     outside = mastr.bus_id == -1
     if outside.any():
         mv_grid_districts = db.select_geodataframe(
@@ -1049,6 +1079,18 @@ def allocate_battery_storage(scn_name):
             )
             mastr = mastr.drop(index=dropped)
 
+    # Home batteries are placed on the building of a pv rooftop plant of
+    # the scenario, bus_id is taken from that building. geom stays the
+    # MaStR location.
+    mastr["building_id"] = None
+    home = mastr.carrier == "home_battery"
+    if home.any():
+        assigned = assign_real_home_batteries_to_buildings(
+            mastr.loc[home], scn_name
+        )
+        mastr.loc[assigned.index, "building_id"] = assigned["building_id"]
+        mastr.loc[assigned.index, "bus_id"] = assigned["bus_id"]
+
     mastr["scenario"] = scn_name
     mastr["source_id"] = mastr["source_id"].apply(lambda x: {"MastrNummer": x})
     mastr["sources"] = [{"el_capacity": "MaStR"}] * mastr.shape[0]
@@ -1073,6 +1115,7 @@ def allocate_battery_storage(scn_name):
                     "commissioning_date",
                     "geom",
                     "sources",
+                    "building_id",
                 ]
             ].to_dict(orient="records"),
         )
