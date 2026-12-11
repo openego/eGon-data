@@ -2,12 +2,9 @@
 
 from .demandregio import DemandRegioScenarioDemand  # noqa: F401
 from .gas import (  # noqa: F401
-    ElectrolyserCapPerState,
-    GasBuildYearWithinScenario,
-    GasBusReferences,
-    GasComponentTotal,
-    GasNetworkSupply,
-    GasVoronoiCoverage,
+    ElectrolyserNepCapacity,
+    GasBusExists,
+    IndustrialGasDemandTotal,
     OcgtMatchesPowerPlants,
 )
 from .heat_supply import (  # noqa: F401

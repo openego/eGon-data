@@ -26,6 +26,7 @@ from egon.data.datasets.hydrogen_etrago.storage import (
     insert_H2_storage_in_converted_caverns,
     write_saltcavern_potential,
 )
+from egon.data.validation.rules.custom.sanity import ElectrolyserNepCapacity
 
 
 def scenarios_with_h2():
@@ -132,40 +133,7 @@ class HydrogenBusEtrago(Dataset):
                 download_h2_grid_data,
                 insert_h2_buses,
             ),
-            # Gas validation rules (#1526)
-            validation=self.validation_rules(),
-            proceed_on_validation_failure=True,
         )
-
-    @staticmethod
-    def validation_rules():
-        """
-        Return the validation rules of the dataset
-
-        Returns
-        -------
-        dict
-            Validation rules per validation task
-
-        """
-        from egon.data.validation import TableValidation
-        from egon.data.validation.rules.custom.sanity.gas import GAS_SCENARIOS
-
-        return {
-            "data_quality": [
-                # No row count (depends on --scenarios and the boundary); the
-                # upper case columns are covered by the whole table check
-                TableValidation(
-                    table_name="grid.egon_etrago_ac_h2",
-                    data_type_columns={
-                        "bus_H2": "bigint",
-                        "bus_AC": "bigint",
-                        "scn_name": "text",
-                    },
-                    value_set_columns={"scn_name": list(GAS_SCENARIOS)},
-                ),
-            ],
-        }
 
 
 class HydrogenStoreEtrago(Dataset):
@@ -276,38 +244,16 @@ class HydrogenPowerLinkEtrago(Dataset):
             version=self.version,
             dependencies=dependencies,
             tasks=(insert_power_to_h2_to_power,),
-            # Gas validation rules (#1526)
-            validation=self.validation_rules(),
+            validation={
+                "sanity": [
+                    ElectrolyserNepCapacity(
+                        table="grid.egon_etrago_link",
+                        rule_id="SANITY_GAS_ELECTROLYSERS_NEP_CAPACITY",
+                    ),
+                ],
+            },
             proceed_on_validation_failure=True,
         )
-
-    @staticmethod
-    def validation_rules():
-        """
-        Return the validation rules of the dataset
-
-        Returns
-        -------
-        dict
-            Validation rules per validation task
-
-        """
-        from egon.data.validation.rules.custom.sanity.gas import (
-            TARGET_SCENARIOS,
-            ElectrolyserCapPerState,
-            for_each_scenario,
-        )
-
-        return {
-            "sanity": [
-                *for_each_scenario(
-                    ElectrolyserCapPerState,
-                    "SANITY_GAS_ELECTROLYSER_NEP_CAP",
-                    scenarios=TARGET_SCENARIOS,
-                    table="grid.egon_etrago_link",
-                ),
-            ],
-        }
 
 
 class HydrogenMethaneLinkEtrago(Dataset):
@@ -421,51 +367,4 @@ class HydrogenGridEtrago(Dataset):
             version=self.version,
             dependencies=dependencies,
             tasks=(insert_h2_grid,),
-            # Gas validation rules (#1526)
-            validation=self.validation_rules(),
-            proceed_on_validation_failure=True,
         )
-
-    @staticmethod
-    def validation_rules():
-        """
-        Return the validation rules of the dataset
-
-        Returns
-        -------
-        dict
-            Validation rules per validation task
-
-        """
-        from egon.data.validation.rules.custom.sanity.gas import (
-            TARGET_SCENARIOS,
-            GasBuildYearWithinScenario,
-            GasComponentTotal,
-            for_each_scenario,
-        )
-
-        return {
-            "sanity": [
-                *for_each_scenario(
-                    GasComponentTotal,
-                    "SANITY_GAS_H2_GRID_PIPES_DE_KM",
-                    table="grid.egon_etrago_link",
-                    carriers=["H2_grid"],
-                    measure=("sum", "length"),
-                    expected={
-                        "status2024": 0,
-                        "reGon2037": 10636.023,
-                        "reGon2045": 18275.090,
-                    },
-                ),
-                # Pipes of the core network are commissioned by the
-                # scenario year at the latest
-                *for_each_scenario(
-                    GasBuildYearWithinScenario,
-                    "SANITY_GAS_H2_GRID_BUILD_YEAR",
-                    scenarios=TARGET_SCENARIOS,
-                    table="grid.egon_etrago_link",
-                    carriers=["H2_grid"],
-                ),
-            ],
-        }

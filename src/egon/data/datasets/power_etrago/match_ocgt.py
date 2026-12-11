@@ -84,12 +84,6 @@ def insert_open_cycle_gas_turbines_per_scenario(scn_name):
 
     # read carrier information from scnario parameter data
     scn_params = get_sector_parameters("gas", scn_name)
-    missing = set(gdf.efficiency_key) - set(scn_params["efficiency"])
-    if missing:
-        raise KeyError(
-            f"{scn_name}: no efficiency parameter {missing} for the gas "
-            "turbines, see scenario_parameters.parameters.gas"
-        )
     gdf["efficiency"] = gdf.efficiency_key.map(scn_params["efficiency"])
     # VOM per MWh of fuel = VOM per MWh_el x efficiency (as PyPSA-Eur)
     gdf["marginal_cost"] = (

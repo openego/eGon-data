@@ -818,16 +818,10 @@ with airflow.DAG(
                 cts_demand_buildings,
                 emobility_mit,
                 low_flex_scenario,
-                # Gas datasets that are not upstream of the ones above, so
-                # that the validation report collects their validations
-                gas_abroad_insert_data,
-                gas_production_insert_data,
-                industrial_gas_demand_scenarios,
-                insert_power_to_h2_installations,
-                insert_h2_to_ch4_grid_links,
-                # Links at gas buses checked by the final gas rules
-                chp_etrago,
-                create_ocgt,
+                gas_abroad_insert_data,  # GasNeighbours - for gas bus validation
+                gas_production_insert_data,  # CH4Production - for gas bus validation
+                insert_h2_to_ch4_grid_links,  # HydrogenMethaneLinkEtrago - for gas bus validation
+                create_ocgt,  # OpenCycleGasTurbineEtrago - for OCGT validation
             ]
         )
 

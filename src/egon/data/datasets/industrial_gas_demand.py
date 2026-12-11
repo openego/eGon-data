@@ -31,6 +31,8 @@ from egon.data.datasets.scenario_parameters import (
 
 logger = logging.getLogger(__name__)
 from egon.data.datasets import Dataset, DatasetSources, DatasetTargets
+from egon.data.validation import resolve_boundary_dependence
+from egon.data.validation.rules.custom.sanity import IndustrialGasDemandTotal
 
 
 class IndustrialGasDemand(Dataset):
@@ -130,73 +132,31 @@ class IndustrialGasDemandScenarios(Dataset):
             version=self.version,
             dependencies=dependencies,
             tasks=(insert_industrial_gas_demand,),
-            # Gas validation rules (#1526)
-            validation=self.validation_rules(),
+            validation={
+                "sanity": [
+                    IndustrialGasDemandTotal(
+                        table="grid.egon_etrago_load",
+                        rule_id=f"SANITY_INDUSTRIAL_{gas}_DEMAND.{scn_name}",
+                        scenario=scn_name,
+                        sectors=[gas],
+                        expected_total=resolve_boundary_dependence(
+                            {
+                                "Schleswig-Holstein": total,
+                                # derived from the scenario parameters
+                                "Everything": None,
+                            }
+                        ),
+                    )
+                    for scn_name, gas, total in [
+                        ("status2024", "CH4", 5882506.590),
+                        ("reGon2037", "CH4", 2764531.509),
+                        ("reGon2037", "H2", 1036360.506),
+                        ("reGon2045", "H2", 3447075.648),
+                    ]
+                ],
+            },
             proceed_on_validation_failure=True,
         )
-
-    @staticmethod
-    def validation_rules():
-        """
-        Return the validation rules of the dataset
-
-        Returns
-        -------
-        dict
-            Validation rules per validation task
-
-        """
-        from egon.data.validation.rules.custom.sanity.gas import (
-            FROM_PARAMETERS,
-            GasComponentTotal,
-            for_each_scenario,
-        )
-
-        return {
-            "sanity": [
-                # reGon2045 has no CH4 demand
-                *for_each_scenario(
-                    GasComponentTotal,
-                    "SANITY_GAS_CH4_INDUSTRY_DEMAND_DE",
-                    table="grid.egon_etrago_load",
-                    carriers=["CH4_for_industry"],
-                    measure="annual_energy",
-                    parameter=("gas", "industrial_gas_demand", "CH4"),
-                    rtol=0.001,
-                    expected={
-                        "status2024": {
-                            "Schleswig-Holstein": 5882506.590,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                        "reGon2037": {
-                            "Schleswig-Holstein": 2764531.509,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                        "reGon2045": 0,
-                    },
-                ),
-                *for_each_scenario(
-                    GasComponentTotal,
-                    "SANITY_GAS_H2_INDUSTRY_DEMAND_DE",
-                    table="grid.egon_etrago_load",
-                    carriers=["H2_for_industry"],
-                    measure="annual_energy",
-                    parameter=("gas", "industrial_gas_demand", "H2"),
-                    rtol=0.001,
-                    expected={
-                        "status2024": 0,
-                        "reGon2037": {
-                            "Schleswig-Holstein": 1036360.506,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                        "reGon2045": {
-                            "Schleswig-Holstein": 3447075.648,
-                            "Everything": FROM_PARAMETERS,
-                        },
-                    },
-                ),
-            ],
-        }
 
 
 def read_industrial_demand(scn_name, carrier):

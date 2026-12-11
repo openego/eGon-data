@@ -9,7 +9,10 @@ after all data generation is complete, but before the final validation report.
 from egon_validation import ArrayCardinalityValidation
 
 from egon.data.datasets import Dataset
-from egon.data.validation import TableValidation, resolve_boundary_dependence
+from egon.data.validation import (
+    TableValidation,
+    resolve_boundary_dependence,
+)
 from egon.data.validation.rules.custom.sanity.gas import (
     final_validation_rules as gas_final_validation_rules,
 )
