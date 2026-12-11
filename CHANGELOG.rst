@@ -551,6 +551,12 @@ Bug Fixes
 * Filter hydro power plants by geometry before scaling them to the target,
   so the capacity of units without coordinates is no longer lost
   `#1603 <https://github.com/openego/eGon-data/issues/1603>`_
+* Fix NaN heat demand time series of district heating grids and missing CTS
+  heat demand in Cochem-Zell and Rhein-Hunsrück-Kreis: rename the outdated
+  NUTS3 codes of the CTS heat profiles (DEB16, DEB19) to the current ones
+  (DEB1C, DEB1D) and raise if a census cell gets no CTS heat profile.
+  Affected datasets: HeatTimeSeries
+  `#1597 <https://github.com/openego/eGon-data/issues/1597>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
