@@ -8,6 +8,9 @@ import pandas as pd
 from egon.data import config, db
 from egon.data.datasets import Dataset, DatasetSources, DatasetTargets
 from egon.data.datasets.scenario_parameters import get_sector_parameters
+from egon.data.datasets.scenario_parameters.parameters import (
+    INDIVIDUAL_HEATING_SHARE_TECHNOLOGIES,
+)
 from egon.data.db import next_etrago_id
 
 
@@ -67,13 +70,31 @@ def hts_to_etrago(scenario):
                  """)
             ##**scenario name still needs to be adjusted in bus_sub**
 
-            # individual heating time series
+            # individual heating time series. Buildings with resistive heaters
+            # (only in scenarios with individual_heating_shares) are supplied
+            # via the rural heat bus as well.
+            rural_heat_carriers = ", ".join(
+                f"'{c}'"
+                for c in dict.fromkeys(
+                    ["heat_pump", *INDIVIDUAL_HEATING_SHARE_TECHNOLOGIES]
+                )
+            )
             ind_time_series = db.select_dataframe(f"""
                 SELECT scenario, bus_id, dist_aggregated_mw
                 FROM {sources.tables["individual_heating_timeseries"]}
                 WHERE scenario ='{scenario}'
-                AND carrier = 'heat_pump'
+                AND carrier IN ({rural_heat_carriers})
                 """)
+
+            # one load per heat bus
+            if ind_time_series.bus_id.duplicated().any():
+                ind_time_series = (
+                    ind_time_series.groupby(["scenario", "bus_id"])
+                    .dist_aggregated_mw.apply(
+                        lambda ts: np.sum(ts.tolist(), axis=0).tolist()
+                    )
+                    .reset_index()
+                )
 
             # bus_id connected to corresponding time series
             bus_ts = pd.merge(
@@ -96,51 +117,69 @@ def hts_to_etrago(scenario):
                 AND carrier = 'CH4'
                 """)
 
-            # Select geoetry of medium voltage grid districts
-            mvgd_geom = db.select_geodataframe(f"""
-                SELECT bus_id, ST_CENTROID(geom) as geom
-                FROM {sources.tables["egon_mv_grid_district"]}
-                """)
-
-            # Select geometry of gas (CH4) voronoi
-            gas_voronoi = db.select_geodataframe(f"""
-                SELECT bus_id, geom
-                FROM {sources.tables["ch4_voronoi"]}
-                WHERE scn_name = '{scenario}'
-                AND carrier = 'CH4'
-                """)
-
-            # Map centroid of mvgd to gas voronoi
-            join = mvgd_geom.sjoin(gas_voronoi, lsuffix="AC", rsuffix="gas")[
-                ["bus_id_AC", "bus_id_gas"]
-            ].set_index("bus_id_AC")
-
-            # Assign gas bus to each rural heat demand coverd by gas boiler
-            ind_time_series["gas_bus"] = join.loc[
-                ind_time_series.bus_id
-            ].values
-
-            # Initialize dataframe to store final heat demand per gas node
-            gas_ts = pd.DataFrame(
-                index=ind_time_series["gas_bus"].unique(), columns=range(8760)
-            )
-
-            # Group heat demand per hour in the year
-            for i in range(8760):
-                gas_ts[i] = (
-                    ind_time_series.set_index("gas_bus")
-                    .dist_aggregated_mw.str[i]
-                    .groupby("gas_bus")
-                    .sum()
-                    .div(efficiency_gas_boiler)
-                )
+            # Only MV grids with gas boiler demand. HeatPumpsCascade writes
+            # no CH4 time series for grids without gas boilers anymore, this
+            # is a safeguard. Scenarios without gas boilers (e.g. reGon2045)
+            # have no CH4 buses in Germany.
+            ind_time_series = ind_time_series[
+                ind_time_series.dist_aggregated_mw.apply(sum) > 0
+            ]
 
             # Prepare resulting DataFrame
             bus_ts = pd.DataFrame(columns=["dist_aggregated_mw", "bus_id"])
 
-            # Insert values to dataframe
-            bus_ts.dist_aggregated_mw = gas_ts.values.tolist()
-            bus_ts.bus_id = gas_ts.index
+            if not ind_time_series.empty:
+                # Select geoetry of medium voltage grid districts
+                mvgd_geom = db.select_geodataframe(f"""
+                    SELECT bus_id, ST_CENTROID(geom) as geom
+                    FROM {sources.tables["egon_mv_grid_district"]}
+                    """)
+
+                # Select geometry of gas (CH4) voronoi
+                gas_voronoi = db.select_geodataframe(f"""
+                    SELECT bus_id, geom
+                    FROM {sources.tables["ch4_voronoi"]}
+                    WHERE scn_name = '{scenario}'
+                    AND carrier = 'CH4'
+                    """)
+
+                if gas_voronoi.empty:
+                    raise ValueError(
+                        f"Gas boiler demand in scenario {scenario}, "
+                        "but no CH4 voronoi to assign it to."
+                    )
+
+                # Map centroid of mvgd to gas voronoi
+                join = mvgd_geom.sjoin(
+                    gas_voronoi, lsuffix="AC", rsuffix="gas"
+                )[["bus_id_AC", "bus_id_gas"]].set_index("bus_id_AC")
+
+                # Assign gas bus to each rural heat demand coverd by gas
+                # boiler
+                ind_time_series["gas_bus"] = join.loc[
+                    ind_time_series.bus_id
+                ].values
+
+                # Initialize dataframe to store final heat demand per gas
+                # node
+                gas_ts = pd.DataFrame(
+                    index=ind_time_series["gas_bus"].unique(),
+                    columns=range(8760),
+                )
+
+                # Group heat demand per hour in the year
+                for i in range(8760):
+                    gas_ts[i] = (
+                        ind_time_series.set_index("gas_bus")
+                        .dist_aggregated_mw.str[i]
+                        .groupby("gas_bus")
+                        .sum()
+                        .div(efficiency_gas_boiler)
+                    )
+
+                # Insert values to dataframe
+                bus_ts.dist_aggregated_mw = gas_ts.values.tolist()
+                bus_ts.bus_id = gas_ts.index
 
         # Delete existing data from database
         db.execute_sql(f"""
@@ -161,6 +200,11 @@ def hts_to_etrago(scenario):
             SELECT load_id FROM {targets.tables["loads"]}
             WHERE scn_name = '{scenario}')
             """)
+
+        # e.g. no gas boilers in reGon2045
+        if bus_ts.empty:
+            print(f"No {carrier} loads in scenario {scenario}.")
+            continue
 
         bus_ts["load_id"] = db.next_etrago_id("load", len(bus_ts))
 
@@ -229,7 +273,7 @@ class HtsEtragoTable(Dataset):
     #:
     name: str = "HtsEtragoTable"
     #:
-    version: str = "0.0.10"
+    version: str = "0.0.13"
 
     sources = DatasetSources(
         tables={

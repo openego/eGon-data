@@ -81,7 +81,11 @@ from .individual_heat_pumps import (  # noqa: F401
     HeatTimeseriesCoverage,
     HeatTimeseriesEnergyBalance,
     HeatTimeseriesHeatPumpCapacity,
+    HeatTimeseriesTechnologyShares,
     HeatTimeseriesValues,
+    ResistiveHeaterCapacityPositive,
+    ResistiveHeaterGridSum,
+    ResistiveHeaterNotWithHeatPump,
 )
 from .mit_charging import (  # noqa: F401
     MitBandReachable,
