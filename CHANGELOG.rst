@@ -300,6 +300,12 @@ Bug Fixes
   the thermal output of the new CHP. It is now reduced by the electrical
   output (el. capacity times full load hours)
   `#1607 <https://github.com/openego/eGon-data/issues/1607>`_
+* Limit existing small CHPs from MaStR to the ``small_chp`` target per
+  federal state in reGon2037 and reGon2045: only operating gas CHPs are
+  considered and placed in random order as long as they fit into the
+  target, instead of placing all of them regardless of the target. Small
+  CHPs of other fuels are no longer inserted as gas
+  `#1607 <https://github.com/openego/eGon-data/issues/1607>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================

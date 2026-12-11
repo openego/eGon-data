@@ -17,15 +17,20 @@ from egon.data.datasets.power_plants import (
 )
 
 # Carrier and upper el. capacity limit (MW) of existing small CHPs
-# from MaStR that serve as templates for the CHP extension
-TEMPLATE_CARRIER = "gas"
+# from MaStR that are placed and serve as templates for the CHP extension
+SMALL_CHP_CARRIER = "gas"
 MAX_SMALL_CHP_CAPACITY = 10
+# MaStR operating status of existing small CHPs placed in reGon scenarios
+OPERATING_STATUS = ["InBetrieb"]
+# Share of district heating in the CHP extension if a federal state has
+# no existing small CHP to derive it from
+DEFAULT_SHARE_DH = 0.5
 
 
 def select_template_chp(federal_state, scenario, district_heating):
     """Select existing small CHPs from MaStR as templates for the extension
 
-    Only CHPs of :data:`TEMPLATE_CARRIER` smaller than
+    Only CHPs of :data:`SMALL_CHP_CARRIER` smaller than
     :data:`MAX_SMALL_CHP_CAPACITY` with MaStR as el. capacity source that are
     located in the federal state are used. This excludes biomass CHPs, CHPs
     from the NEP list and CHPs added by the extension itself. If the federal
@@ -52,7 +57,7 @@ def select_template_chp(federal_state, scenario, district_heating):
         SELECT el_capacity, th_capacity, voltage_level
         FROM {targets.tables['chp_table']}
         WHERE scenario = '{scenario}'
-        AND carrier = '{TEMPLATE_CARRIER}'
+        AND carrier = '{SMALL_CHP_CARRIER}'
         AND sources::json->>'el_capacity' = 'MaStR'
         AND district_heating = {district_heating}
         AND el_capacity < {MAX_SMALL_CHP_CAPACITY}
@@ -121,6 +126,14 @@ def insert_mastr_chp(mastr_chp, EgonChp, scenario):
 def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
     """Insert existing small CHPs based on MaStR and target values
 
+    For reGon2037 and reGon2045 only operating (:data:`OPERATING_STATUS`)
+    CHPs of :data:`SMALL_CHP_CARRIER` are considered. Per federal state they
+    are placed in random order as long as their summed el. capacity does
+    not exceed the target; placement stops at the first CHP that does not
+    fit. CHPs are never scaled. A remaining gap is filled by
+    :func:`extension_per_federal_state`. eGon2035 places all existing small
+    CHPs regardless of the target.
+
     Parameters
     ----------
     MaStR_konv : pandas.DataFrame
@@ -164,6 +177,13 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
     
             insert_mastr_chp(mastr_chp, EgonChp, scenario)
     if scenario in ["reGon2037", "reGon2045"]:
+        # Keep only operating gas units; must happen before grouping, as
+        # the status column is lost in the groupby
+        MaStR_konv = MaStR_konv[
+            MaStR_konv.EinheitBetriebsstatus.isin(OPERATING_STATUS)
+            & (MaStR_konv.carrier == SMALL_CHP_CARRIER)
+        ]
+
         # as MaStR is not yet grouped (done for eGon2035 in func:insert_large_chps)
         # it needs to be grouped in the same way
         # Aggregate units from MaStR to one power plant
@@ -189,32 +209,52 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
         
         existsting_chp_smaller_10mw = MaStR_konv[
             # (MaStR_konv.Nettonennleistung>0.1)
-            (MaStR_konv.el_capacity <= 10)
+            (MaStR_konv.el_capacity <= MAX_SMALL_CHP_CAPACITY)
             & (MaStR_konv.th_capacity > 0)
         ]
         # Select installed capacity per scenario and carrier
         targets = select_target("small_chp", scenario)
-    
+        # Seeded random generator for a reproducible placement order
+        rng = np.random.default_rng(
+            config.settings()["egon-data"]["--random-seed"]
+        )
+
         for federal_state in targets.index:
             mastr_chp = gpd.GeoDataFrame(
                 filter_mastr_geometry(existsting_chp_smaller_10mw, federal_state)
             )
-    
+
+            # Place CHPs in random order only as long as they fit into the
+            # target; cumsum is monotonic, so this stops at the first CHP
+            # exceeding it. A remaining gap is filled by the extension.
+            mastr_chp = mastr_chp.sample(frac=1, random_state=rng)
+            mastr_chp = mastr_chp[
+                mastr_chp.el_capacity.cumsum() <= targets[federal_state]
+            ]
+
+            # Nothing to place, e.g. target is 0 (reGon2045)
+            if mastr_chp.empty:
+                print(
+                    f"No existing small CHP placed in {federal_state} "
+                    f"for {scenario}"
+                )
+                continue
+
             mastr_chp.crs = "EPSG:4326"
-    
+
             # Assign gas bus_id
             mastr_chp_c = mastr_chp.copy()
             mastr_chp["gas_bus_id"] = db.assign_gas_bus_id(
                 mastr_chp_c, scenario, "CH4"
             ).bus
-    
+
             # Assign bus_id
             mastr_chp["bus_id"] = assign_bus_id(mastr_chp, sources).bus_id
-    
+
             mastr_chp = assign_use_case(mastr_chp, sources, scenario)
-    
+
             insert_mastr_chp(mastr_chp, EgonChp, scenario)
-        
+
 
 
 def extension_to_areas(
@@ -718,11 +758,16 @@ def extension_per_federal_state(federal_state, EgonChp):
         )
     
         if additional_capacity > 0:
+            # Share of district heating in the existing capacity; 0 if there
+            # is no district heating stock, DEFAULT_SHARE_DH if no stock at all
+            total_capacity = existing_capacity.capacity.sum()
             share_dh = (
-                existing_capacity[
-                    existing_capacity.district_heating
-                ].capacity.values[0]
-                / existing_capacity.capacity.sum()
+                existing_capacity.loc[
+                    existing_capacity.district_heating.eq(True), "capacity"
+                ].sum()
+                / total_capacity
+                if total_capacity > 0
+                else DEFAULT_SHARE_DH
             )
     
             flh_chp = 6000
