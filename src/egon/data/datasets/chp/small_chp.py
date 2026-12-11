@@ -16,6 +16,74 @@ from egon.data.datasets.power_plants import (
     select_target,
 )
 
+# Carrier and upper el. capacity limit (MW) of existing small CHPs
+# from MaStR that are placed and serve as templates for the CHP extension
+SMALL_CHP_CARRIER = "gas"
+MAX_SMALL_CHP_CAPACITY = 10
+# MaStR operating status of existing small CHPs placed in reGon scenarios,
+# same as the operating units kept in power_plants.mastr.import_mastr()
+OPERATING_STATUS = ["InBetrieb", "VoruebergehendStillgelegt"]
+# Share of district heating in the CHP extension if a federal state has
+# no existing small CHP to derive it from
+DEFAULT_SHARE_DH = 0.5
+
+
+def select_template_chp(federal_state, scenario, district_heating):
+    """Select existing small CHPs from MaStR as templates for the extension
+
+    Only CHPs of :data:`SMALL_CHP_CARRIER` smaller than
+    :data:`MAX_SMALL_CHP_CAPACITY` with MaStR as el. capacity source that are
+    located in the federal state are used. This excludes biomass CHPs, CHPs
+    from the NEP list and CHPs added by the extension itself. If the federal
+    state has no such CHP, all of Germany is used as a fallback.
+
+    Parameters
+    ----------
+    federal_state : str
+        Name of the federal state.
+    scenario : str
+        Name of the scenario (e.g. 'reGon2037')
+    district_heating : boolean
+        Select CHPs supplying district heating (True) or industry (False)
+
+    Returns
+    -------
+    pandas.DataFrame
+        el_capacity, th_capacity and voltage_level of the template CHPs
+
+    """
+    sources, targets = load_sources_and_targets("Chp")
+
+    query = f"""
+        SELECT el_capacity, th_capacity, voltage_level
+        FROM {targets.tables['chp_table']}
+        WHERE scenario = '{scenario}'
+        AND carrier = '{SMALL_CHP_CARRIER}'
+        AND sources::json->>'el_capacity' = 'MaStR'
+        AND district_heating = {district_heating}
+        AND el_capacity < {MAX_SMALL_CHP_CAPACITY}
+        {{state_filter}}
+        ORDER BY el_capacity
+        """
+    state_filter = f"""
+        AND ST_Intersects(geom, (
+            SELECT ST_Union(geometry)
+            FROM {sources.tables['vg250_lan']}
+            WHERE REPLACE(REPLACE(gen, '-', ''), 'ü', 'ue') ='{federal_state}'))
+        """
+
+    existing_chp = db.select_dataframe(query.format(state_filter=state_filter))
+
+    # Fail-safe: fall back to all of Germany if the state has no template
+    if existing_chp.empty:
+        print(
+            f"No template CHP in {federal_state} for {scenario} "
+            f"(district_heating={district_heating}), using all of Germany."
+        )
+        existing_chp = db.select_dataframe(query.format(state_filter=""))
+
+    return existing_chp
+
 
 def insert_mastr_chp(mastr_chp, EgonChp, scenario):
     """Insert MaStR data from exising CHPs into database table
@@ -58,6 +126,14 @@ def insert_mastr_chp(mastr_chp, EgonChp, scenario):
 
 def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
     """Insert existing small CHPs based on MaStR and target values
+
+    For reGon2037 and reGon2045 only operating (:data:`OPERATING_STATUS`)
+    CHPs of :data:`SMALL_CHP_CARRIER` are considered. Per federal state they
+    are placed in random order as long as their summed el. capacity does
+    not exceed the target; placement stops at the first CHP that does not
+    fit. CHPs are never scaled. A remaining gap is filled by
+    :func:`extension_per_federal_state`. eGon2035 places all existing small
+    CHPs regardless of the target.
 
     Parameters
     ----------
@@ -102,6 +178,13 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
     
             insert_mastr_chp(mastr_chp, EgonChp, scenario)
     if scenario in ["reGon2037", "reGon2045"]:
+        # Keep only operating gas units; must happen before grouping, as
+        # the status column is lost in the groupby
+        MaStR_konv = MaStR_konv[
+            MaStR_konv.EinheitBetriebsstatus.isin(OPERATING_STATUS)
+            & (MaStR_konv.carrier == SMALL_CHP_CARRIER)
+        ]
+
         # as MaStR is not yet grouped (done for eGon2035 in func:insert_large_chps)
         # it needs to be grouped in the same way
         # Aggregate units from MaStR to one power plant
@@ -127,32 +210,52 @@ def existing_chp_smaller_10mw(sources, MaStR_konv, EgonChp, scenario):
         
         existsting_chp_smaller_10mw = MaStR_konv[
             # (MaStR_konv.Nettonennleistung>0.1)
-            (MaStR_konv.el_capacity <= 10)
+            (MaStR_konv.el_capacity <= MAX_SMALL_CHP_CAPACITY)
             & (MaStR_konv.th_capacity > 0)
         ]
         # Select installed capacity per scenario and carrier
         targets = select_target("small_chp", scenario)
-    
+        # Seeded random generator for a reproducible placement order
+        rng = np.random.default_rng(
+            config.settings()["egon-data"]["--random-seed"]
+        )
+
         for federal_state in targets.index:
             mastr_chp = gpd.GeoDataFrame(
                 filter_mastr_geometry(existsting_chp_smaller_10mw, federal_state)
             )
-    
+
+            # Place CHPs in random order only as long as they fit into the
+            # target; cumsum is monotonic, so this stops at the first CHP
+            # exceeding it. A remaining gap is filled by the extension.
+            mastr_chp = mastr_chp.sample(frac=1, random_state=rng)
+            mastr_chp = mastr_chp[
+                mastr_chp.el_capacity.cumsum() <= targets[federal_state]
+            ]
+
+            # Nothing to place, e.g. target is 0 (reGon2045)
+            if mastr_chp.empty:
+                print(
+                    f"No existing small CHP placed in {federal_state} "
+                    f"for {scenario}"
+                )
+                continue
+
             mastr_chp.crs = "EPSG:4326"
-    
+
             # Assign gas bus_id
             mastr_chp_c = mastr_chp.copy()
             mastr_chp["gas_bus_id"] = db.assign_gas_bus_id(
                 mastr_chp_c, scenario, "CH4"
             ).bus
-    
+
             # Assign bus_id
             mastr_chp["bus_id"] = assign_bus_id(mastr_chp, sources).bus_id
-    
+
             mastr_chp = assign_use_case(mastr_chp, sources, scenario)
-    
+
             insert_mastr_chp(mastr_chp, EgonChp, scenario)
-        
+
 
 
 def extension_to_areas(
@@ -339,6 +442,8 @@ def extension_to_areas(
                         selected_chp.th_capacity * flh
                     )
                 else:
+                    # Industrial areas are selected by electricity demand,
+                    # so subtract the el. output (eGon2035 keeps th. output)
                     areas.loc[
                         areas.index[
                             areas.osm_id == selected_areas.osm_id.values[0]
@@ -346,6 +451,8 @@ def extension_to_areas(
                         "demand",
                     ] -= (
                         selected_chp.th_capacity * flh
+                        if scenario == "eGon2035"
+                        else selected_chp.el_capacity * flh
                     )
                 areas = areas[areas.demand > 0]
             else:
@@ -397,24 +504,29 @@ def extension_district_heating(
 
     sources, targets = load_sources_and_targets("Chp")
 
-    existing_chp = db.select_dataframe(f"""
-        SELECT el_capacity, th_capacity, voltage_level, b.area_id
-        FROM
-        {targets.tables['chp_table']} a,
-        {sources.tables['district_heating_areas']} b
-        WHERE a.scenario = '{scenario}'
-        AND b.scenario = '{scenario}'
-        AND district_heating = True
-        AND ST_Intersects(
-            ST_Transform(
-                ST_Centroid(geom_polygon), 4326),
-            (SELECT ST_Union(geometry)
-             FROM {sources.tables['vg250_lan']}
-            WHERE REPLACE(REPLACE(gen, '-', ''), 'ü', 'ue') ='{federal_state}'))
-        AND el_capacity < 10
-        ORDER BY el_capacity, residential_and_service_demand
+    # Existing district heating CHPs in the federal state as templates,
+    # eGon2035 keeps its original template selection
+    if scenario == "eGon2035":
+        existing_chp = db.select_dataframe(f"""
+            SELECT el_capacity, th_capacity, voltage_level, b.area_id
+            FROM
+            {targets.tables['chp_table']} a,
+            {sources.tables['district_heating_areas']} b
+            WHERE a.scenario = '{scenario}'
+            AND b.scenario = '{scenario}'
+            AND district_heating = True
+            AND ST_Intersects(
+                ST_Transform(
+                    ST_Centroid(geom_polygon), 4326),
+                (SELECT ST_Union(geometry)
+                 FROM {sources.tables['vg250_lan']}
+                WHERE REPLACE(REPLACE(gen, '-', ''), 'ü', 'ue') ='{federal_state}'))
+            AND el_capacity < 10
+            ORDER BY el_capacity, residential_and_service_demand
 
-        """)
+            """)
+    else:
+        existing_chp = select_template_chp(federal_state, scenario, True)
 
     # Select all district heating areas without CHP
 
@@ -517,16 +629,21 @@ def extension_industrial(federal_state, additional_capacity, flh_chp, EgonChp, s
 
     sources, targets = load_sources_and_targets("Chp")
 
-    existing_chp = db.select_dataframe(f"""
-        SELECT el_capacity, th_capacity, voltage_level
-        FROM
-        {targets.tables['chp_table']} a
-        WHERE a.scenario = '{scenario}'
-        AND district_heating = False
-        AND el_capacity < 10
-        ORDER BY el_capacity
+    # Existing industrial CHPs in the federal state as templates,
+    # eGon2035 keeps its original template selection
+    if scenario == "eGon2035":
+        existing_chp = db.select_dataframe(f"""
+            SELECT el_capacity, th_capacity, voltage_level
+            FROM
+            {targets.tables['chp_table']} a
+            WHERE a.scenario = '{scenario}'
+            AND district_heating = False
+            AND el_capacity < 10
+            ORDER BY el_capacity
 
-        """)
+            """)
+    else:
+        existing_chp = select_template_chp(federal_state, scenario, False)
 
     # Select all industrial areas without CHP
     industry_areas = db.select_geodataframe(f"""
@@ -642,11 +759,16 @@ def extension_per_federal_state(federal_state, EgonChp):
         )
     
         if additional_capacity > 0:
+            # Share of district heating in the existing capacity; 0 if there
+            # is no district heating stock, DEFAULT_SHARE_DH if no stock at all
+            total_capacity = existing_capacity.capacity.sum()
             share_dh = (
-                existing_capacity[
-                    existing_capacity.district_heating
-                ].capacity.values[0]
-                / existing_capacity.capacity.sum()
+                existing_capacity.loc[
+                    existing_capacity.district_heating.eq(True), "capacity"
+                ].sum()
+                / total_capacity
+                if total_capacity > 0
+                else DEFAULT_SHARE_DH
             )
     
             flh_chp = 6000
@@ -666,28 +788,28 @@ def extension_per_federal_state(federal_state, EgonChp):
             if not_distributed_capacity_dh > 1:
                 print(
                     f"{not_distributed_capacity_dh} MW_el were not matched to district "
-                    "heating. This capacity is added to industry for {scenario}"
+                    f"heating. This capacity is added to industry for {scenario}"
                 )
                 capacity_industry += not_distributed_capacity_dh
-    
+
             print(f"Distributing {capacity_industry} MW_el to industry for {scenario}")
+            # Pass capacity_industry, which includes the capacity that could
+            # not be matched to district heating, so it is not lost.
+            # eGon2035 keeps its original behaviour.
             not_distributed_capacity_industry = extension_industrial(
                 federal_state,
-                additional_capacity * (1 - share_dh),
+                additional_capacity * (1 - share_dh)
+                if scenario == "eGon2035"
+                else capacity_industry,
                 flh_chp,
                 EgonChp,
                 scenario,
             )
-    
-            print(
-                f"{not_distributed_capacity_industry} MW_el were not matched to "
-                "industry. This capacity is added to district heating for {scenario}"
-            )
-    
+
             if not_distributed_capacity_industry > 1:
                 print(
                     f"{not_distributed_capacity_industry} MW_el were not matched to "
-                    "industry. This capacity is added to district heating for {scenario}"
+                    f"industry. This capacity is added to district heating for {scenario}"
                 )
     
                 extension_district_heating(
@@ -699,7 +821,7 @@ def extension_per_federal_state(federal_state, EgonChp):
                 )
     
         else:
-            print("Decommissioning of CHP plants is not implemented for {scenario}.")
+            print(f"Decommissioning of CHP plants is not implemented for {scenario}.")
 
 
 def assign_use_case(chp, sources, scenario):
