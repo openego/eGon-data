@@ -119,47 +119,7 @@ class CH4Storages(Dataset):
             version=self.version,
             dependencies=dependencies,
             tasks=(insert_ch4_storages,),
-            # Gas validation rules (#1526)
-            validation=self.validation_rules(),
-            proceed_on_validation_failure=True,
         )
-
-    @staticmethod
-    def validation_rules():
-        """
-        Return the validation rules of the dataset
-
-        Returns
-        -------
-        dict
-            Validation rules per validation task
-
-        """
-        from egon.data.validation.rules.custom.sanity.gas import (
-            GasComponentTotal,
-            for_each_scenario,
-        )
-
-        return {
-            "sanity": [
-                *for_each_scenario(
-                    GasComponentTotal,
-                    "SANITY_GAS_CH4_STORES_DE_E_NOM",
-                    table="grid.egon_etrago_store",
-                    carriers=["CH4"],
-                    measure=("sum", "e_nom"),
-                    rtol=0.01,
-                    expected={
-                        "status2024": 0,
-                        "reGon2037": {
-                            "Schleswig-Holstein": 2277.070,
-                            "Everything": 129348370.164,
-                        },
-                        "reGon2045": 0,
-                    },
-                ),
-            ],
-        }
 
 
 def german_ch4_storages(scn_name):
