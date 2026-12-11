@@ -27,8 +27,8 @@ class PumpedHydroCapacityComparison(PowerPlantsCapacityComparison):
     Args:
         table: Primary table being validated (supply.egon_storages)
         rule_id: Unique identifier for this validation rule
-        rtol: Relative tolerance of the deviation (default: 0.02 = 2 %).
-            Matched exactly (0 %) on both reference databases.
+        rtol: Relative tolerance of the deviation (default: 1e-6 =
+            0.0001 %, only floating-point rounding).
 
     Example:
         >>> validation = {
@@ -42,7 +42,11 @@ class PumpedHydroCapacityComparison(PowerPlantsCapacityComparison):
     """
 
     def __init__(
-        self, table: str, rule_id: str, rtol: float = 0.02, **kwargs
+        self,
+        table: str,
+        rule_id: str,
+        rtol: float = 1e-6,
+        **kwargs,
     ):
         super().__init__(rule_id=rule_id, table=table, rtol=rtol, **kwargs)
 
@@ -106,8 +110,9 @@ class HomeBatteryCapacityComparison(PowerPlantsCapacityComparison):
     Args:
         table: Primary table being validated (supply.egon_storages)
         rule_id: Unique identifier for this validation rule
-        rtol: Relative tolerance of the deviation (default: 0.02 = 2 %).
-            Pass ``rtol=0.02`` explicitly for the status quo instance.
+        rtol: Relative tolerance of the deviation (default: 1e-6 =
+            0.0001 %, only floating-point rounding). Pass ``rtol=0.02``
+            explicitly for the status quo instance.
         status_quo: If True, check only status quo scenarios, otherwise
             only future scenarios (default: False).
 
@@ -129,7 +134,11 @@ class HomeBatteryCapacityComparison(PowerPlantsCapacityComparison):
     """
 
     def __init__(
-        self, table: str, rule_id: str, rtol: float = 0.02, **kwargs
+        self,
+        table: str,
+        rule_id: str,
+        rtol: float = 1e-6,
+        **kwargs,
     ):
         super().__init__(rule_id=rule_id, table=table, rtol=rtol, **kwargs)
 
