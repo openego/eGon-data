@@ -331,6 +331,15 @@ Changed
 * Use separate ``max_hours`` values for home batteries (2.5 h) and large-scale
   batteries (2 h) instead of 6 h for all batteries
   `#1600 <https://github.com/openego/eGon-data/issues/1600>`_
+* Supply buildings with decentral resistive heaters via their own heat bus
+  per MV grid (``rural_resistive_heat``, without heat store) instead of the
+  ``rural_heat`` bus, where their demand was covered by the heat pumps.
+  The resistive heater demand is a separate load on the new bus, and the
+  ``rural_resistive_heater`` links feed it with the efficiency of the
+  scenario parameters (0.9). Both carriers are added to the eTraGo carrier
+  table. Affected datasets: EtragoSetup, HeatEtrago, HtsEtragoTable and
+  FinalValidations
+  `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
 
 
 Bug Fixes
@@ -557,6 +566,10 @@ Bug Fixes
   (DEB1C, DEB1D) and raise if a census cell gets no CTS heat profile.
   Affected datasets: HeatTimeSeries
   `#1597 <https://github.com/openego/eGon-data/issues/1597>`_
+* Fix rural heat loads lost by the exact geometry join between heat buses
+  and MV grid districts: 59 rural heat buses had no load
+  `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
+
 
 Version 2.0.0 (2025-08-20)
 ==========================

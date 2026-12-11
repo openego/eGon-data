@@ -22,12 +22,16 @@ from egon.data.datasets.scenario_parameters.parameters import (
 def insert_buses(carrier, scenario):
     """Insert heat buses to etrago table
 
-    Heat buses are divided into central and individual heating
+    Heat buses are divided into central and individual heating. Buildings
+    with decentral resistive heaters get their own bus per MV grid district
+    ('rural_resistive_heat'), so that their demand is not covered by the heat
+    pumps of the 'rural_heat' bus.
 
     Parameters
     ----------
     carrier : str
-        Name of the carrier, either 'central_heat' or 'rural_heat'
+        Name of the carrier, either 'central_heat', 'rural_heat' or
+        'rural_resistive_heat'
     scenario : str, optional
         Name of the scenario.
 
@@ -62,6 +66,30 @@ def insert_buses(carrier, scenario):
             index_col="area_id",
         )
         heat_buses.geom = areas.centroid.to_crs(epsg=4326)
+    # Buildings with decentral resistive heaters get one bus per hvmv
+    # substation, only where resistive heaters are installed. There is no
+    # heat store at these buses.
+    elif carrier == "rural_resistive_heat":
+        mv_grids = db.select_geodataframe(f"""
+            SELECT ST_Centroid(geom) AS geom
+            FROM {sources.tables["mv_grids"]}
+            WHERE bus_id IN
+                (SELECT DISTINCT mv_grid_id
+                FROM {sources.tables["individual_heating_supply"]}
+                WHERE scenario = '{scenario}'
+                AND carrier = 'resistive_heater'
+                AND capacity > 0
+            )
+            """)
+
+        if mv_grids.empty:
+            print(
+                f"No decentral resistive heaters in scenario {scenario}. "
+                f"No {carrier} buses inserted."
+            )
+            return
+
+        heat_buses.geom = mv_grids.geom.to_crs(epsg=4326)
     # otherwise create one heat bus per hvmv substation
     # which represents aggregated individual heating for etrago
     else:
@@ -688,6 +716,7 @@ def buses():
     for scenario in config.settings()["egon-data"]["--scenarios"]:
         insert_buses("central_heat", scenario)
         insert_buses("rural_heat", scenario)
+        insert_buses("rural_resistive_heat", scenario)
 
 
 def check_individual_heating_supply_by_share(scenario):
@@ -802,7 +831,7 @@ class HeatEtrago(Dataset):
     name: str = "HeatEtrago"
     #:
     version: str = "0.0.20"
-    
+
     sources = DatasetSources(
         tables={
             "scenario_capacities": "supply.egon_scenario_capacities",

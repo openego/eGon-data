@@ -134,7 +134,7 @@ def get_meta(
 
 class EtragoSetup(Dataset):
     name: str = "EtragoSetup"
-    version: str = "0.0.14"
+    version: str = "0.0.15"
 
     sources = DatasetSources(tables={}, files={})
 
@@ -1089,6 +1089,7 @@ def insert_carriers():
                 "H2_to_power",
                 "H2_underground",
                 "rural_heat_pump",
+                "rural_resistive_heater",
                 "industrial_biomass_CHP",
                 "industrial_gas_CHP",
                 "central_biomass_CHP_heat",
@@ -1104,6 +1105,7 @@ def insert_carriers():
                 "AC",
                 "central_heat",
                 "rural_heat",
+                "rural_resistive_heat",
                 "natural_gas_feedin",
                 "pumped_hydro",
                 "battery",

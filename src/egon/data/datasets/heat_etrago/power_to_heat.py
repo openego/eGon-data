@@ -87,7 +87,9 @@ def insert_individual_power_to_heat(scenario):
     )
 
     # Deal with rural resistive heaters
-    # Select resisitve heaters for individual heating
+    # Select resisitve heaters for individual heating. They supply their own
+    # heat bus per mv grid ('rural_resistive_heat'), so that their demand is
+    # not covered by the heat pumps of the 'rural_heat' bus.
     resistive_heaters = db.select_dataframe(f"""
         SELECT mv_grid_id as power_bus,
         a.carrier, capacity, b.bus_id as heat_bus
@@ -99,7 +101,7 @@ def insert_individual_power_to_heat(scenario):
         WHERE scenario = '{scenario}'
         AND scn_name  = '{scenario}'
         AND a.carrier = 'resistive_heater'
-        AND b.carrier = 'rural_heat'
+        AND b.carrier = 'rural_resistive_heat'
         """)
 
     if resistive_heaters.empty:
@@ -108,17 +110,18 @@ def insert_individual_power_to_heat(scenario):
         # Assign voltage level
         resistive_heaters["voltage_level"] = 7
 
-        # Insert resistive heaters
+        heat_parameters = get_sector_parameters("heat", scenario)
+
+        # Insert resistive heaters. Their capacity is sized with the same
+        # efficiency (see HeatPumpsCascade).
         insert_power_to_heat_per_level(
             resistive_heaters,
             carrier="rural_resistive_heater",
             multiple_per_mv_grid=False,
-            scenario=scenario,
-            vom=get_sector_parameters("heat", scenario)["marginal_cost"][
-                "rural_resistive_heater"
-            ],
+            scenario=scenario,                      
+            efficiency=heat_parameters["efficiency"]["rural_resistive_heater"],
+            vom=heat_parameters["marginal_cost"]["rural_resistive_heater"],
         )
-
 
 def insert_central_power_to_heat(scenario):
     """Insert power to heat in district heating areas into database
