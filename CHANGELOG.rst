@@ -548,6 +548,9 @@ Bug Fixes
   GB had a capacity): use one status-quo value per country from Eurostat
   ``nrg_inf_bt`` (2024, from 1 MWh upwards) and Modo Energy for GB
   `#1584 <https://github.com/openego/eGon-data/issues/1584>`_
+* Filter hydro power plants by geometry before scaling them to the target,
+  so the capacity of units without coordinates is no longer lost
+  `#1603 <https://github.com/openego/eGon-data/issues/1603>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================

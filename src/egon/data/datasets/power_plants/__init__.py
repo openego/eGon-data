@@ -366,12 +366,14 @@ def insert_hydro_plants(scenario):
         # Scaling will be done per federal state for all scenarios(former just in case of eGon2035 scenario)
         level = "federal_state" 
 
-        # Scale capacities to meet target values
-        mastr = scale_prox2now(mastr, target, level=level)
-
-        # Choose only entries with valid geometries inside DE/test mode
+        # Choose only entries with valid geometries inside DE/test mode.
+        # This has to happen before scaling, otherwise the scaled capacity
+        # of dropped units is lost. MaStR has no coordinates for units
+        # <= 30 kW, their capacity goes to the located units of the state.
         mastr_loc = filter_mastr_geometry(mastr).set_geometry("geometry")
-        # TODO: Deal with power plants without geometry
+
+        # Scale capacities to meet target values
+        mastr_loc = scale_prox2now(mastr_loc, target, level=level)
 
         # Assign bus_id and voltage level
         if len(mastr_loc) > 0:
@@ -1533,7 +1535,8 @@ class PowerPlants(Dataset):
     #:
     name: str = "PowerPlants"
     #:
-    version: str = "0.0.42"
+    version: str = "0.0.44"
+
 
     def __init__(self, dependencies):
         super().__init__(
