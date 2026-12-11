@@ -20,8 +20,9 @@ from egon.data.datasets.power_plants import (
 # from MaStR that are placed and serve as templates for the CHP extension
 SMALL_CHP_CARRIER = "gas"
 MAX_SMALL_CHP_CAPACITY = 10
-# MaStR operating status of existing small CHPs placed in reGon scenarios
-OPERATING_STATUS = ["InBetrieb"]
+# MaStR operating status of existing small CHPs placed in reGon scenarios,
+# same as the operating units kept in power_plants.mastr.import_mastr()
+OPERATING_STATUS = ["InBetrieb", "VoruebergehendStillgelegt"]
 # Share of district heating in the CHP extension if a federal state has
 # no existing small CHP to derive it from
 DEFAULT_SHARE_DH = 0.5
