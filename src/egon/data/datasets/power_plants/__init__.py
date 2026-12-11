@@ -24,7 +24,6 @@ from egon.data.datasets import (
 )
 from egon.data.datasets.power_plants.conventional import (
     match_nep_no_chp,
-    match_nep_no_chp_by_mastr_id,
     select_nep_power_plants,
     select_no_chp_combustion_mastr,
 )
@@ -665,12 +664,6 @@ def allocate_conventional_non_chp_power_plants():
                         "source",
                         "voltage_level",
                     ]
-                )
-
-                # Match plants from NEP list by their MaStR number (NEP
-                # 2025 list only)
-                matched, mastr, nep = match_nep_no_chp_by_mastr_id(
-                    nep, mastr, matched, scn=scn
                 )
 
                 # Match combustion plants of a certain carrier from NEP list
