@@ -108,12 +108,16 @@ def insert_individual_power_to_heat(scenario):
         # Assign voltage level
         resistive_heaters["voltage_level"] = 7
 
-        # Insert heatpumps
+        # Insert resistive heaters with the efficiency that HeatPumpsCascade
+        # used to size their electrical capacity, so both stay consistent
+        heat_parameters = get_sector_parameters("heat", scenario)
         insert_power_to_heat_per_level(
             resistive_heaters,
             carrier="rural_resistive_heater",
             multiple_per_mv_grid=False,
             scenario=scenario,
+            efficiency=heat_parameters["efficiency"]["rural_resistive_heater"],
+            vom=heat_parameters["marginal_cost"]["rural_resistive_heater"],
         )
 
 
@@ -289,6 +293,11 @@ def insert_power_to_heat_per_level(
         Name of the scenario.
     efficiency : float, optional
         Static efficiency, overruled by the COP time series of heat pumps.
+<<<<<<< Updated upstream
+=======
+        Resistive heaters (central and rural) use their efficiency from the
+        heat scenario parameters.
+>>>>>>> Stashed changes
     vom : float, optional
         Variable operation and maintenance costs in EUR per MWh of heat.
 

@@ -732,7 +732,7 @@ class HeatEtrago(Dataset):
     #:
     name: str = "HeatEtrago"
     #:
-    version: str = "0.0.17"
+    version: str = "0.0.20"
 
     sources = DatasetSources(
         tables={

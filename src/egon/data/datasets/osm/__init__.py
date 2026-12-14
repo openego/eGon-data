@@ -123,7 +123,10 @@ def to_postgres(cache_size=4096):
     # Execute osm2pgsql for import OSM data
     subprocess.run(
         cmd,
-        env={"PGPASSWORD": docker_db_config["POSTGRES_PASSWORD"]},
+        env={
+            **os.environ,
+            "PGPASSWORD": docker_db_config["POSTGRES_PASSWORD"],
+        },
         cwd=Path(__file__).parent,
     )
 
