@@ -293,11 +293,8 @@ def insert_power_to_heat_per_level(
         Name of the scenario.
     efficiency : float, optional
         Static efficiency, overruled by the COP time series of heat pumps.
-<<<<<<< Updated upstream
-=======
         Resistive heaters (central and rural) use their efficiency from the
         heat scenario parameters.
->>>>>>> Stashed changes
     vom : float, optional
         Variable operation and maintenance costs in EUR per MWh of heat.
 
