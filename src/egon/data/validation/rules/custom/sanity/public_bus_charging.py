@@ -362,55 +362,61 @@ class PublicBusBusAssignment(_PublicBusRule):
     def get_query(self, ctx):
         sources = _dataset().sources.tables
         return f"""
-        SELECT
-            count(*) AS n_rows,
-            count(*) FILTER (WHERE d.geom IS NULL) AS n_no_geom,
-            count(*) FILTER (WHERE b.bus_id IS NULL) AS n_no_ac_bus,
-            count(*) FILTER (
-                WHERE d.voltage_level = ANY(:mv_levels)
-                  AND (d.mv_grid_id IS DISTINCT FROM d.bus_id
-                       OR NOT coalesce(ST_Within(d.geom, m.geom), false))
-            ) AS n_bad_mv,
-            count(*) FILTER (
-                WHERE d.voltage_level = ANY(:ehv_levels)
-                  AND (d.mv_grid_id IS NOT NULL
-                       OR NOT coalesce(
-                           ST_Within(
-                               d.geom, ST_Transform(v.geom, ST_SRID(d.geom))
-                           ),
-                           false))
-            ) AS n_bad_ehv,
-            count(*) FILTER (
-                WHERE NOT coalesce(
+        WITH flagged AS (
+            SELECT
+                d.depot_id,
+                coalesce(d.voltage_level = ANY(:ehv_levels), false) AS is_ehv,
+                d.geom IS NULL AS no_geom,
+                b.bus_id IS NULL AS no_ac_bus,
+                coalesce(
+                    d.voltage_level = ANY(:mv_levels)
+                    AND (d.mv_grid_id IS DISTINCT FROM d.bus_id
+                         OR NOT coalesce(ST_Within(d.geom, m.geom), false)),
+                    false
+                ) AS bad_mv,
+                coalesce(
+                    d.voltage_level = ANY(:ehv_levels)
+                    AND (d.mv_grid_id IS NOT NULL
+                         OR NOT coalesce(
+                             ST_Within(
+                                 d.geom,
+                                 ST_Transform(v.geom, ST_SRID(d.geom))
+                             ),
+                             false)),
+                    false
+                ) AS bad_ehv,
+                NOT coalesce(
                     d.voltage_level = ANY(:mv_levels)
                     OR d.voltage_level = ANY(:ehv_levels),
                     false
-                )
-            ) AS n_unknown_level,
-            count(*) FILTER (
-                WHERE d.voltage_level = ANY(:ehv_levels)
-            ) AS n_ehv,
-            array_agg(d.depot_id) FILTER (
-                WHERE b.bus_id IS NULL
-                   OR d.geom IS NULL
-                   OR (d.voltage_level = ANY(:mv_levels)
-                       AND (d.mv_grid_id IS DISTINCT FROM d.bus_id
-                            OR NOT coalesce(ST_Within(d.geom, m.geom),
-                                            false)))
+                ) AS unknown_level
+            FROM {self.table} d
+            LEFT JOIN (
+                SELECT DISTINCT bus_id
+                FROM {ETRAGO_BUS_TABLE}
+                WHERE scn_name = :scenario
+                  AND carrier = 'AC'
+                  AND country = 'DE'
+            ) b ON b.bus_id = d.bus_id
+            LEFT JOIN {sources["mv_grid_district"]} m
+                ON m.bus_id = d.mv_grid_id
+            LEFT JOIN {sources["ehv_substation_voronoi"]} v
+                ON v.bus_id = d.bus_id
+            WHERE d.scenario = :scenario
+        )
+        SELECT
+            count(*) AS n_rows,
+            count(*) FILTER (WHERE no_geom) AS n_no_geom,
+            count(*) FILTER (WHERE no_ac_bus) AS n_no_ac_bus,
+            count(*) FILTER (WHERE bad_mv) AS n_bad_mv,
+            count(*) FILTER (WHERE bad_ehv) AS n_bad_ehv,
+            count(*) FILTER (WHERE unknown_level) AS n_unknown_level,
+            count(*) FILTER (WHERE is_ehv) AS n_ehv,
+            array_agg(depot_id ORDER BY depot_id) FILTER (
+                WHERE no_geom OR no_ac_bus OR bad_mv OR bad_ehv
+                   OR unknown_level
             ) AS bad_depots
-        FROM {self.table} d
-        LEFT JOIN (
-            SELECT DISTINCT bus_id
-            FROM {ETRAGO_BUS_TABLE}
-            WHERE scn_name = :scenario
-              AND carrier = 'AC'
-              AND country = 'DE'
-        ) b ON b.bus_id = d.bus_id
-        LEFT JOIN {sources["mv_grid_district"]} m
-            ON m.bus_id = d.mv_grid_id
-        LEFT JOIN {sources["ehv_substation_voronoi"]} v
-            ON v.bus_id = d.bus_id
-        WHERE d.scenario = :scenario
+        FROM flagged
         """
 
     def evaluate_df(self, df, ctx):
