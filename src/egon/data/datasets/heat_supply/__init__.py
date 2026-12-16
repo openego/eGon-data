@@ -131,7 +131,7 @@ def district_heating():
                 """)
             # If the deviation is > 1%, throw an error
             assert (
-                df_check.deviation.abs().max() < 1
+                df_check.deviation.abs().max() < 0.01
             ), f"""Unexpected deviation between target value and distributed
                 heat supply: {df_check}
             """
