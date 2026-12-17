@@ -115,10 +115,14 @@ def set_technology_data():
             "geo_thermal",
             "resistive_heater",
         ],
-        columns=["estimated_flh", "priority"],
+        columns=["estimated_flh", "priority", "cop"],
         data={
             "estimated_flh": [2000, 1330, 7000, 3000, 400],
             "priority": [5, 3, 2, 4, 1],
+            # Heat output per unit of target capacity from KWK-Kurzstudie,
+            # 1 for all exept heat pumps as their capacity is given in 
+            # MW_el and has to be converted to MW_th
+            "cop": [1, 1, 2.3, 1, 1],
         },
     )
 
@@ -282,10 +286,12 @@ def cascade_per_technology(
     if append_df.size > 0:
         append_df["carrier"] = tech.index[0]
         append_df["category"] = size_dh
+        # Reduce the remaining demand by the heat output of the technology;
+        # the cop converts electrical targets (heat pumps) into heat
         areas.loc[
             append_df.district_heating_id, "remaining_demand"
         ] -= append_df.set_index("district_heating_id").capacity.mul(
-            tech.estimated_flh.values[0]
+            tech.estimated_flh.values[0] * tech.cop.values[0]
         )
     # Select district heating areas which need an additional supply technology
     areas = areas[areas.remaining_demand >= 0]
