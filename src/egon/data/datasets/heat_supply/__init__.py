@@ -116,26 +116,6 @@ def district_heating():
             if_exists="append",
         )
 
-        # Do not check data for status quo as is it not listed in the table
-        if "status" not in scenario:
-            # Compare target value with sum of distributed heat supply
-            df_check = db.select_dataframe(f"""
-                SELECT a.carrier,
-                (SUM(a.capacity) - b.capacity) / SUM(a.capacity) as deviation
-                FROM {targets.tables['district_heating_supply']} a,
-                {sources.tables['scenario_capacities']} b
-                WHERE a.scenario = '{scenario}'
-                AND b.scenario_name = '{scenario}'
-                AND b.carrier = CONCAT('urban_central_', a.carrier)
-                GROUP BY (a.carrier,  b.capacity);
-                """)
-            # If the deviation is > 1%, throw an error
-            assert (
-                df_check.deviation.abs().max() < 0.01
-            ), f"""Unexpected deviation between target value and distributed
-                heat supply: {df_check}
-            """
-
         # Backup technology of the district heating grids, gas boilers
         # unless the scenario sets another one (reGon2045: no gas)
         backup_carrier = get_sector_parameters("heat", scenario).get(
@@ -169,6 +149,35 @@ def district_heating():
                     con=db.engine(),
                     if_exists="append",
                 )
+
+        # Compare target values with the distributed supply incl. the backup
+        # resistive heaters; before the peak-gap backup, which may exceed
+        # the target on purpose.
+        # Status quo has no targets in the table and is not checked.
+        if "status" not in scenario:
+            df_check = db.select_dataframe(f"""
+                SELECT b.carrier, b.capacity AS target,
+                COALESCE(SUM(a.capacity), 0) AS distributed,
+                (COALESCE(SUM(a.capacity), 0) - b.capacity) / b.capacity
+                AS deviation
+                FROM {sources.tables['scenario_capacities']} b
+                LEFT JOIN {targets.tables['district_heating_supply']} a
+                ON a.scenario = b.scenario_name
+                AND CONCAT('urban_central_', a.carrier) = b.carrier
+                WHERE b.scenario_name = '{scenario}'
+                AND b.carrier IN (
+                    'urban_central_heat_pump',
+                    'urban_central_resistive_heater',
+                    'urban_central_geo_thermal',
+                    'urban_central_solar_thermal_collector')
+                AND b.capacity > 0
+                GROUP BY b.carrier, b.capacity
+                """)
+            # If the deviation is > 1%, throw an error
+            assert df_check.deviation.abs().max() < 0.01, (
+                f"Unexpected deviation between target value and distributed "
+                f"heat supply in {scenario}:\n{df_check}"
+            )
 
         # Resistive heaters as backup instead of gas boilers. They are sized
         # on all other supply, so this has to be the last insert.
@@ -425,7 +434,7 @@ class HeatSupply(Dataset):
     # scenarios with individual_heating_shares are written by HeatPumpsCascade,
     # and a dataset only reruns when its own version changes.
     #:
-    version: str = "0.0.24"
+    version: str = "0.0.25"
 
     sources = DatasetSources(
         tables={

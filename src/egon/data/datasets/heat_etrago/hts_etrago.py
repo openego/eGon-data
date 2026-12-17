@@ -270,7 +270,7 @@ class HtsEtragoTable(Dataset):
     #:
     name: str = "HtsEtragoTable"
     #:
-    version: str = "0.0.13"
+    version: str = "0.0.14"
 
     sources = DatasetSources(
         tables={
