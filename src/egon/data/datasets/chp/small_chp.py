@@ -327,8 +327,9 @@ def extension_to_areas(
                 # Reduce additional capacity by newly build CHP
                 additional_capacity -= selected_chp.el_capacity
 
-                # Reduce the demand of the selected area by the estimated
-                # enrgy output of the CHP
+                # Reduce the demand of the selected area by the estimated:
+                # 1) thermal energy output of the CHP for district heating
+                # 2) electrical energy output of the CHP for industry
                 if district_heating:
                     areas.loc[
                         areas.index[
@@ -345,7 +346,7 @@ def extension_to_areas(
                         ],
                         "demand",
                     ] -= (
-                        selected_chp.th_capacity * flh
+                        selected_chp.el_capacity * flh
                     )
                 areas = areas[areas.demand > 0]
             else:
