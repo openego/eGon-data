@@ -166,7 +166,7 @@ def extension_to_areas(
 ):
     """Builds new CHPs on potential industry or district heating areas.
 
-    This method can be used to distcretly extend and spatial allocate CHP
+    This method can be used to discretly extend and spatial allocate CHP
     for industry or district heating areas.
     The following steps are running in a loop until the additional
     capacity is reached:
@@ -327,8 +327,9 @@ def extension_to_areas(
                 # Reduce additional capacity by newly build CHP
                 additional_capacity -= selected_chp.el_capacity
 
-                # Reduce the demand of the selected area by the estimated
-                # enrgy output of the CHP
+                # Reduce the demand of the selected area by the estimated:
+                # 1) thermal energy output of the CHP for district heating
+                # 2) electrical energy output of the CHP for industry
                 if district_heating:
                     areas.loc[
                         areas.index[
@@ -345,7 +346,7 @@ def extension_to_areas(
                         ],
                         "demand",
                     ] -= (
-                        selected_chp.th_capacity * flh
+                        selected_chp.el_capacity * flh
                     )
                 areas = areas[areas.demand > 0]
             else:
@@ -452,7 +453,7 @@ def extension_district_heating(
                 db.select_geodataframe(
                     f"""
                 SELECT
-                b.residential_and_service_demand - sum(a.el_capacity)*{flh_chp}
+                b.residential_and_service_demand - sum(a.th_capacity)*{flh_chp}
                 as demand, b.area_id,
                 ST_Transform(ST_PointOnSurface(geom_polygon), 4326) as geom
                 FROM
@@ -642,11 +643,16 @@ def extension_per_federal_state(federal_state, EgonChp):
         )
     
         if additional_capacity > 0:
+            # Share of district heating in the existing capacity; 0 if there
+            # is no district heating stock, 0.5 if no stock at all
+            total_capacity = existing_capacity.capacity.sum()
             share_dh = (
-                existing_capacity[
-                    existing_capacity.district_heating
-                ].capacity.values[0]
-                / existing_capacity.capacity.sum()
+                existing_capacity.loc[
+                    existing_capacity.district_heating.eq(True), "capacity"
+                ].sum()
+                / total_capacity
+                if total_capacity > 0
+                else 0.5
             )
     
             flh_chp = 6000
@@ -666,28 +672,23 @@ def extension_per_federal_state(federal_state, EgonChp):
             if not_distributed_capacity_dh > 1:
                 print(
                     f"{not_distributed_capacity_dh} MW_el were not matched to district "
-                    "heating. This capacity is added to industry for {scenario}"
+                    f"heating. This capacity is added to industry for {scenario}"
                 )
                 capacity_industry += not_distributed_capacity_dh
-    
+
             print(f"Distributing {capacity_industry} MW_el to industry for {scenario}")
             not_distributed_capacity_industry = extension_industrial(
                 federal_state,
-                additional_capacity * (1 - share_dh),
+                capacity_industry,
                 flh_chp,
                 EgonChp,
                 scenario,
             )
-    
-            print(
-                f"{not_distributed_capacity_industry} MW_el were not matched to "
-                "industry. This capacity is added to district heating for {scenario}"
-            )
-    
+
             if not_distributed_capacity_industry > 1:
                 print(
                     f"{not_distributed_capacity_industry} MW_el were not matched to "
-                    "industry. This capacity is added to district heating for {scenario}"
+                    f"industry. This capacity is added to district heating for {scenario}"
                 )
     
                 extension_district_heating(
@@ -699,7 +700,7 @@ def extension_per_federal_state(federal_state, EgonChp):
                 )
     
         else:
-            print("Decommissioning of CHP plants is not implemented for {scenario}.")
+            print(f"Decommissioning of CHP plants is not implemented for {scenario}.")
 
 
 def assign_use_case(chp, sources, scenario):
