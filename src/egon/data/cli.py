@@ -390,20 +390,19 @@ def egon_data(context, **kwargs):
         code = s.connect_ex(
             (options["--database-host"], int(options["--database-port"]))
         )
-        if code != 0:
-            subprocess.run(
-                [
-                    "docker",
-                    "compose",
-                    "--project-name",
-                    options["--compose-project-name"],
-                    "up",
-                    "-d",
-                    "--build",
-                ],
-                cwd=str((Path(".") / "docker").absolute()),
-            )
-            time.sleep(1.5)  # Give the container time to boot.
+    if code != 0:
+        subprocess.run(
+            [
+                "docker-compose",
+                "-p",
+                options["--compose-project-name"],
+                "up",
+                "-d",
+                "--build",
+            ],
+            cwd=str((Path(".") / "docker").absolute()),
+        )
+        time.sleep(1.5)  # Give the container time to boot.
 
     # TODO: Since "AIRFLOW_HOME" needs to be set before importing `conf`, the
     #       import can only be done inside this function, which is generally
