@@ -166,7 +166,7 @@ def extension_to_areas(
 ):
     """Builds new CHPs on potential industry or district heating areas.
 
-    This method can be used to distcretly extend and spatial allocate CHP
+    This method can be used to discretly extend and spatial allocate CHP
     for industry or district heating areas.
     The following steps are running in a loop until the additional
     capacity is reached:
@@ -642,11 +642,16 @@ def extension_per_federal_state(federal_state, EgonChp):
         )
     
         if additional_capacity > 0:
+            # Share of district heating in the existing capacity; 0 if there
+            # is no district heating stock, 0.5 if no stock at all
+            total_capacity = existing_capacity.capacity.sum()
             share_dh = (
-                existing_capacity[
-                    existing_capacity.district_heating
-                ].capacity.values[0]
-                / existing_capacity.capacity.sum()
+                existing_capacity.loc[
+                    existing_capacity.district_heating.eq(True), "capacity"
+                ].sum()
+                / total_capacity
+                if total_capacity > 0
+                else 0.5
             )
     
             flh_chp = 6000
