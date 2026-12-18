@@ -666,28 +666,23 @@ def extension_per_federal_state(federal_state, EgonChp):
             if not_distributed_capacity_dh > 1:
                 print(
                     f"{not_distributed_capacity_dh} MW_el were not matched to district "
-                    "heating. This capacity is added to industry for {scenario}"
+                    f"heating. This capacity is added to industry for {scenario}"
                 )
                 capacity_industry += not_distributed_capacity_dh
-    
+
             print(f"Distributing {capacity_industry} MW_el to industry for {scenario}")
             not_distributed_capacity_industry = extension_industrial(
                 federal_state,
-                additional_capacity * (1 - share_dh),
+                capacity_industry,
                 flh_chp,
                 EgonChp,
                 scenario,
             )
-    
-            print(
-                f"{not_distributed_capacity_industry} MW_el were not matched to "
-                "industry. This capacity is added to district heating for {scenario}"
-            )
-    
+
             if not_distributed_capacity_industry > 1:
                 print(
                     f"{not_distributed_capacity_industry} MW_el were not matched to "
-                    "industry. This capacity is added to district heating for {scenario}"
+                    f"industry. This capacity is added to district heating for {scenario}"
                 )
     
                 extension_district_heating(
@@ -699,7 +694,7 @@ def extension_per_federal_state(federal_state, EgonChp):
                 )
     
         else:
-            print("Decommissioning of CHP plants is not implemented for {scenario}.")
+            print(f"Decommissioning of CHP plants is not implemented for {scenario}.")
 
 
 def assign_use_case(chp, sources, scenario):
