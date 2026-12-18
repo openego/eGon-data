@@ -453,7 +453,7 @@ def extension_district_heating(
                 db.select_geodataframe(
                     f"""
                 SELECT
-                b.residential_and_service_demand - sum(a.el_capacity)*{flh_chp}
+                b.residential_and_service_demand - sum(a.th_capacity)*{flh_chp}
                 as demand, b.area_id,
                 ST_Transform(ST_PointOnSurface(geom_polygon), 4326) as geom
                 FROM
