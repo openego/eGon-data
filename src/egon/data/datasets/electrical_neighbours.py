@@ -2280,7 +2280,7 @@ def insert_storage_units_sq():
             "PL": 9.619,
             "CH": 0,
             "NO": 0,
-            "BE": 256.1,
+            "BE": 206.1,
             "SE": 465,
             "GB": 4700,
             "CZ": 41.05,
