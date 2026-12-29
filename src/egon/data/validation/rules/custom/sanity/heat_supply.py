@@ -9,6 +9,9 @@ one rule per scenario.
 
 from egon_validation.rules.base import DataFrameRule, Severity
 
+# share scenarios are detected like in HeatPumpCapacityTarget
+from .individual_heat_pumps import _heating_shares, configured_scenarios
+
 
 class DistrictHeatingSupplyAreaReference(DataFrameRule):
     """
@@ -492,7 +495,12 @@ class IndividualHeatingSupplyHeatPumpTarget(DataFrameRule):
 
     * per federal state, if the scenario has ``residential_rural_heat_pump``
       targets per NUTS-1 region (reGon scenarios),
-    * nationally, from the ``rural_heat_pump`` total (status quo).
+    * nationally, from the ``rural_heat_pump`` total (status quo),
+    * not at all for scenarios with ``individual_heating_shares``
+      (reGon2037, reGon2045). Their heat pump and resistive heater
+      capacities follow from the technology shares, are written by
+      HeatPumpsCascade and have no capacity target (see
+      :class:`HeatPumpCapacityTarget`).
 
     The rule picks the level per scenario from the targets that exist.
     Federal states are only compared if at least one MV grid lies in them,
@@ -599,7 +607,18 @@ class IndividualHeatingSupplyHeatPumpTarget(DataFrameRule):
     def evaluate_df(self, df, ctx):
         rtol = float(self.params.get("rtol", 0.01))
 
-        unchecked = sorted(df.loc[df["level"].isna(), "scenario"].unique())
+        # Share scenarios have no heat pump target; only configured
+        # scenarios have parameters to look this up
+        shares = [
+            s
+            for s in df["scenario"].unique()
+            if s in configured_scenarios() and _heating_shares(s) is not None
+        ]
+        df = df[~df["scenario"].isin(shares)]
+
+        unchecked = sorted(
+            [*df.loc[df["level"].isna(), "scenario"].unique(), *shares]
+        )
         df = df[df["level"].notna()].copy()
         skipped = (
             f"; no heat pump targets for {unchecked}, not checked"

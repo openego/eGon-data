@@ -571,7 +571,13 @@ class HeatSupply(Dataset):
                             "scenario",
                         ],
                         value_set_columns={
-                            "carrier": ["heat_pump", "gas_boiler"],
+                            # resistive_heater rows are written by
+                            # HeatPumpsCascade for share scenarios
+                            "carrier": [
+                                "heat_pump",
+                                "gas_boiler",
+                                "resistive_heater",
+                            ],
                             "scenario": [
                                 "eGon2035",
                                 "reGon2037",
