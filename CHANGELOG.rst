@@ -9,6 +9,11 @@ Added
 -----
 * Integrate data quality checks for heat_supply datasets
   `#1550 <https://github.com/openego/eGon-data/pull/1550>`_
+* Add option ``--weather-year`` to select the weather year for all
+  scenarios (feed-in, heat demand time series, heat pump COP); removes the
+  hard-coded 2011 in ``pv_rooftop`` and the ``eGon2035`` lookup in
+  ``renewable_feedin`` (reGon use case 3)
+  `#1562 <https://github.com/openego/eGon-data/issues/1562>`_
 * Integrate egon-validation framework for data quality checks
   `PR #1375 <https://github.com/openego/eGon-data/pull/1375>`_
 * Add custom data-quality validation checks for the ``electricity_supply``

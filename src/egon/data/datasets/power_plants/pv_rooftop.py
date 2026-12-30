@@ -5,6 +5,7 @@ from numpy import isclose
 import geopandas as gpd
 import pandas as pd
 
+import egon.data.config
 from egon.data import config, db
 from egon.data.datasets import load_sources_and_targets
 from egon.data.datasets.power_plants.pv_rooftop_buildings import (
@@ -204,7 +205,7 @@ def pv_rooftop_per_mv_grid_and_scenario(scenario):
             SELECT w_id, feedin
             FROM {sources.tables['solar_feedin']}
             WHERE carrier = 'pv'
-            AND weather_year = 2011
+            AND weather_year = {egon.data.config.weather_year()}
             """,
         index_col="w_id",
     )

@@ -69,6 +69,7 @@ def settings() -> dict[str, dict[str, str]]:
                 "--database-user": "egon",
                 "--database-directory": "database-data",
                 "--dataset-boundary": "Everything",
+                "--weather-year": 2011,
                 "--docker-container-name":
                     "egon-data-local-database-container",
                 "--jobs": 1,
@@ -80,6 +81,22 @@ def settings() -> dict[str, dict[str, str]]:
         }
     with open(files[0]) as f:
         return yaml.safe_load(f)
+
+
+def weather_year() -> int:
+    """Return the weather year configured via ``--weather-year``.
+
+    Defaults to 2011, the reference weather year of the eGon/reGon
+    scenarios. Leap years are rejected because the pipeline assumes
+    8760 hourly time steps.
+    """
+    year = int(settings()["egon-data"].get("--weather-year", 2011))
+    if (year % 4 == 0 and year % 100 != 0) or year % 400 == 0:
+        raise ValueError(
+            f"--weather-year {year} is a leap year; the pipeline assumes"
+            " 8760 hours. Choose a non-leap year."
+        )
+    return year
 
 
 def datasets(config_file=None):

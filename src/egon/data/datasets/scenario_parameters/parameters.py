@@ -2,6 +2,8 @@
 
 import pandas as pd
 
+import egon.data.config
+
 from egon.data.datasets import load_sources_and_targets
 
 
@@ -69,7 +71,7 @@ def global_settings(scenario):
 
     if scenario == "eGon2035":
         parameters = {
-            "weather_year": 2011,
+            "weather_year": egon.data.config.weather_year(),
             "population_year": 2035,
             "fuel_costs": {  # Netzentwicklungsplan Strom 2035, Version 2021, 1. Entwurf, p. 39, table 6
                 "oil": 73.8,  # [EUR/MWh]
@@ -94,7 +96,7 @@ def global_settings(scenario):
 
     elif scenario == "reGon2037":
         parameters = {
-            "weather_year": 2011,
+            "weather_year": egon.data.config.weather_year(),
             "population_year": 2037,
             "fuel_costs": {  # Netzentwicklungsplan Strom 2037, Version 2025, 2. Entwurf, p. 51, table 9
                 "oil": 34.4,  # [EUR/MWh]
@@ -120,7 +122,7 @@ def global_settings(scenario):
 
     elif scenario == "reGon2045":
         parameters = {
-            "weather_year": 2011,
+            "weather_year": egon.data.config.weather_year(),
             "population_year": 2045,
             "fuel_costs": {  # Netzentwicklungsplan Strom 2037, Version 2025, 2. Entwurf, p. 51, table 9
                 "oil": 31.8,  # [EUR/MWh]
@@ -146,13 +148,13 @@ def global_settings(scenario):
 
     elif scenario == "eGon2021":
         parameters = {
-            "weather_year": 2011,
+            "weather_year": egon.data.config.weather_year(),
             "population_year": 2021,
         }
 
     elif scenario == "status2024":
         parameters = {
-            "weather_year": 2011,
+            "weather_year": egon.data.config.weather_year(),
             "population_year": 2024,
             "fuel_costs": {
                 # TYNDP 2020, data for 2023 (https://2020.entsos-tyndp-scenarios.eu/fuel-commodities-and-carbon-prices/)
