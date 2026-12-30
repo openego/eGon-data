@@ -213,7 +213,18 @@ def electricity(scenario):
                 "dispatch": read_costs(costs, "battery inverter", "efficiency")
                 ** 0.5,
                 "standing_loss": 0,
-                "max_hours": 6,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2,
+                "cyclic_state_of_charge": True,
+            },
+            "home_battery": {
+                "store": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "dispatch": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "standing_loss": 0,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2.5,
                 "cyclic_state_of_charge": True,
             },
             "pumped_hydro": {
@@ -356,7 +367,7 @@ def electricity(scenario):
 
         parameters["capital_cost"]["home_battery"] = (
             parameters["capital_cost"]["home battery inverter"]
-            + parameters["efficiency"]["battery"]["max_hours"]
+            + parameters["efficiency"]["home_battery"]["max_hours"]
             * parameters["capital_cost"]["home battery storage"]
         )
 
@@ -418,7 +429,18 @@ def electricity(scenario):
                 "dispatch": read_costs(costs, "battery inverter", "efficiency")
                 ** 0.5,
                 "standing_loss": 0,
-                "max_hours": 6,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2,
+                "cyclic_state_of_charge": True,
+            },
+            "home_battery": {
+                "store": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "dispatch": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "standing_loss": 0,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2.5,
                 "cyclic_state_of_charge": True,
             },
             "pumped_hydro": {
@@ -561,7 +583,7 @@ def electricity(scenario):
 
         parameters["capital_cost"]["home_battery"] = (
             parameters["capital_cost"]["home battery inverter"]
-            + parameters["efficiency"]["battery"]["max_hours"]
+            + parameters["efficiency"]["home_battery"]["max_hours"]
             * parameters["capital_cost"]["home battery storage"]
         )
 
@@ -626,7 +648,18 @@ def electricity(scenario):
                 "dispatch": read_costs(costs, "battery inverter", "efficiency")
                 ** 0.5,
                 "standing_loss": 0,
-                "max_hours": 6,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2,
+                "cyclic_state_of_charge": True,
+            },
+            "home_battery": {
+                "store": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "dispatch": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "standing_loss": 0,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2.5,
                 "cyclic_state_of_charge": True,
             },
             "pumped_hydro": {
@@ -764,7 +797,7 @@ def electricity(scenario):
 
         parameters["capital_cost"]["home_battery"] = (
             parameters["capital_cost"]["home battery inverter"]
-            + parameters["efficiency"]["battery"]["max_hours"]
+            + parameters["efficiency"]["home_battery"]["max_hours"]
             * parameters["capital_cost"]["home battery storage"]
         )
 
@@ -832,7 +865,18 @@ def electricity(scenario):
                 "dispatch": read_costs(costs, "battery inverter", "efficiency")
                 ** 0.5,
                 "standing_loss": 0,
-                "max_hours": 6,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2,
+                "cyclic_state_of_charge": True,
+            },
+            "home_battery": {
+                "store": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "dispatch": read_costs(costs, "battery inverter", "efficiency")
+                ** 0.5,
+                "standing_loss": 0,
+                # Source: NEP 2037/2045 (2025), 2nd draft, chapter 2, p. 50
+                "max_hours": 2.5,
                 "cyclic_state_of_charge": True,
             },
             "pumped_hydro": {
@@ -975,7 +1019,7 @@ def electricity(scenario):
 
         parameters["capital_cost"]["home_battery"] = (
             parameters["capital_cost"]["home battery inverter"]
-            + parameters["efficiency"]["battery"]["max_hours"]
+            + parameters["efficiency"]["home_battery"]["max_hours"]
             * parameters["capital_cost"]["home battery storage"]
         )
 
