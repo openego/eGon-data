@@ -67,6 +67,14 @@ Added
   demand.egon_ev_bus_charging_depot for eDisGo and aggregated per eTraGo bus
   under the new carrier 'land_transport_bus'
   `#1461 <https://github.com/openego/eGon-data/issues/1461>`_
+* Add validation rules for the public bus charging tables
+  (``egon_ev_bus_charging_depot`` and the ``land_transport_bus`` loads in
+  ``egon_etrago_load``/``_timeseries``) to PublicBusCharging: column types and
+  values, depot count and annual energy per scenario, consistency of the
+  series with peak load and annual demand, voltage level and bus assignment,
+  comparison with the input files, hourly match of the eTraGo loads with the
+  depot sums, and no bus loads in scenarios without bus data.
+  `#1526 <https://github.com/openego/eGon-data/issues/1526>`_
 
 * Add electric HGV charging demand model (vehicle classes N2, N3, N3S) for the
   NEP-2025-aligned scenarios reGon2037 and reGon2045, as a sibling dataset to
@@ -151,6 +159,10 @@ Changed
 * Attach the data center loads to existing AC buses and drop the dedicated
   data center buses and connection lines
   `#1557 <https://github.com/openego/eGon-data/issues/1557>`_
+* Rename the grid-scale battery carrier 'BESS' to 'battery', aligning German
+  and foreign batteries; cost parameters renamed accordingly
+  ('battery inverter', 'battery storage', capital_cost 'battery')
+  `#1582 <https://github.com/openego/eGon-data/issues/1582>`_
 
 
 Bug Fixes
@@ -288,6 +300,10 @@ Bug Fixes
   (DEB1C, DEB1D) and raise if a census cell gets no CTS heat profile.
   Affected datasets: HeatTimeSeries
   `#1597 <https://github.com/openego/eGon-data/issues/1597>`_
+* Fix grid-scale batteries abroad missing in the status-quo scenarios (only
+  GB had a capacity): use one status-quo value per country from Eurostat
+  ``nrg_inf_bt`` (2024, from 1 MWh upwards) and Modo Energy for GB
+  `#1584 <https://github.com/openego/eGon-data/issues/1584>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
