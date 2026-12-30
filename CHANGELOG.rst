@@ -232,6 +232,15 @@ Changed
 * Attach the data center loads to existing AC buses and drop the dedicated
   data center buses and connection lines
   `#1557 <https://github.com/openego/eGon-data/issues/1557>`_
+* Supply buildings with decentral resistive heaters via their own heat bus
+  per MV grid (``rural_resistive_heat``, without heat store) instead of the
+  ``rural_heat`` bus, where their demand was covered by the heat pumps.
+  The resistive heater demand is a separate load on the new bus, and the
+  ``rural_resistive_heater`` links feed it with the efficiency of the
+  scenario parameters (0.9). Both carriers are added to the eTraGo carrier
+  table. Affected datasets: EtragoSetup, HeatEtrago, HtsEtragoTable and
+  FinalValidations
+  `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
 * Rename the grid-scale battery carrier 'BESS' to 'battery', aligning German
   and foreign batteries; cost parameters renamed accordingly
   ('battery inverter', 'battery storage', capital_cost 'battery')
@@ -367,6 +376,9 @@ Bug Fixes
 * Fix the OSM download failing with ``HTTP Error 308``: update the
   Geofabrik URLs to their new location
   `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
+* Fix rural heat loads lost by the exact geometry join between heat buses
+  and MV grid districts: 59 rural heat buses had no load
+  `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
 * Fix grid-scale batteries abroad missing in the status-quo scenarios (only
   GB had a capacity): use one status-quo value per country from Eurostat
   ``nrg_inf_bt`` (2024, from 1 MWh upwards) and Modo Energy for GB
