@@ -163,6 +163,10 @@ Changed
   and foreign batteries; cost parameters renamed accordingly
   ('battery inverter', 'battery storage', capital_cost 'battery')
   `#1582 <https://github.com/openego/eGon-data/issues/1582>`_
+* Tighten the tolerances of the capacity sanity checks for power plants, PV
+  rooftop, pumped hydro and home batteries (0.0001 %, PV rooftop 0.05 %) and
+  report deviations in MW
+  `#1526 <https://github.com/openego/eGon-data/issues/1526>`_
 
 
 Bug Fixes
