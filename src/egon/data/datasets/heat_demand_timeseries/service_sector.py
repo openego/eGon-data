@@ -20,6 +20,11 @@ Base = declarative_base()
 # data for the weather year 2011 is not.
 CTS_GAS_CONSUMPTION_YEAR = 2017
 
+# The disaggregator returns the NUTS3 codes valid before NUTS 2021 for these
+# two districts, the census cells use the current ones. The demandregio
+# dataset renames them the same way.
+NUTS3_RENAMING = {"DEB16": "DEB1C", "DEB19": "DEB1D"}
+
 
 def cts_heat_profiles_nuts3(year):
     """Return hourly CTS heat demand profiles per NUTS3 region
@@ -28,7 +33,8 @@ def cts_heat_profiles_nuts3(year):
     profiles for the calendar and the temperatures of the given year. The
     FfE API does not provide the temperatures of the weather year 2011, they
     are read from the demandregio cache in the data bundle. The profiles are
-    cached in the working directory.
+    cached in the working directory. Outdated NUTS3 codes are renamed to the
+    current ones, also for cache files written before this renaming.
 
     Parameters
     ----------
@@ -47,7 +53,7 @@ def cts_heat_profiles_nuts3(year):
         df = pd.read_csv(file, index_col=0)
         df.columns.name = "ags_lk"
         df.index = pd.to_datetime(df.index)
-        return df.asfreq("H")
+        return df.rename(columns=NUTS3_RENAMING).asfreq("H")
 
     disagg_cts_industry = temporal.disagg_CTS_industry
 
@@ -60,6 +66,7 @@ def cts_heat_profiles_nuts3(year):
     ):
         df = temporal.disagg_temporal_gas_CTS(use_nuts3code=True, year=year)
 
+    df = df.rename(columns=NUTS3_RENAMING)
     df.to_csv(file)
     return df
 
@@ -122,6 +129,18 @@ def cts_demand_per_aggregation_level(aggregation_level, scenario):
         right_on=CTS_profile.index,
         how="left",
     )
+
+    # Cells without profile would get NaN in the normalisation below, which
+    # makes the whole time series of their grid NaN or drops their demand
+    missing = CTS_per_zensus.loc[
+        CTS_per_zensus[CTS_profile.columns].isna().any(axis=1), "vg250_nuts3"
+    ]
+    if not missing.empty:
+        regions = sorted(missing.astype(str).unique())
+        raise ValueError(
+            f"No CTS heat profile for {len(missing)} census cells in scenario "
+            f"{scenario}, NUTS3 regions: {regions}"
+        )
 
     CTS_per_zensus = CTS_per_zensus.drop("vg250_nuts3", axis=1)
 
