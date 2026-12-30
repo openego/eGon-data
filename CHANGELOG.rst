@@ -298,6 +298,13 @@ Bug Fixes
   GB had a capacity): use one status-quo value per country from Eurostat
   ``nrg_inf_bt`` (2024, from 1 MWh upwards) and Modo Energy for GB
   `#1584 <https://github.com/openego/eGon-data/issues/1584>`_
+* Remove small gas CHP from reGon2045: the target for CHP < 10 MW was copied
+  from the NEP 2035 (2021) and is set to zero in NEP_V2025_scnC2037.xlsx,
+  which needs the updated data bundle. Existing CHP from MaStR are skipped
+  without a target, CHP without a CH4 bus are written with an empty CH4 bus
+  and scenarios without gas CHP get no gas CHP links. Affected datasets:
+  Chp, ChpEtrago; ScenarioCapacities has to be rerun with the updated file
+  `#1601 <https://github.com/openego/eGon-data/issues/1601>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================
