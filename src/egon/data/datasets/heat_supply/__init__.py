@@ -15,6 +15,7 @@ from egon.data.datasets.district_heating_areas import EgonDistrictHeatingAreas
 from egon.data.datasets.heat_supply.district_heating import (
     backup_gas_boilers,
     backup_resistive_heaters,
+    backup_resistive_heaters_peak_gap,
     cascade_heat_supply,
 )
 from egon.data.datasets.heat_supply.geothermal import potential_germany
@@ -23,6 +24,7 @@ from egon.data.datasets.heat_supply.individual_heating import (
     create_hp_output_tables,
     get_individual_heating_shares,
 )
+from egon.data.datasets.scenario_parameters import get_sector_parameters
 from egon.data.metadata import (
     context,
     generate_resource_fields_from_sqla_model,
@@ -114,35 +116,27 @@ def district_heating():
             if_exists="append",
         )
 
-        # Do not check data for status quo as is it not listed in the table
-        if "status" not in scenario:
-            # Compare target value with sum of distributed heat supply
-            df_check = db.select_dataframe(f"""
-                SELECT a.carrier,
-                (SUM(a.capacity) - b.capacity) / SUM(a.capacity) as deviation
-                FROM {targets.tables['district_heating_supply']} a,
-                {sources.tables['scenario_capacities']} b
-                WHERE a.scenario = '{scenario}'
-                AND b.scenario_name = '{scenario}'
-                AND b.carrier = CONCAT('urban_central_', a.carrier)
-                GROUP BY (a.carrier,  b.capacity);
-                """)
-            # If the deviation is > 1%, throw an error
-            assert (
-                df_check.deviation.abs().max() < 1
-            ), f"""Unexpected deviation between target value and distributed
-                heat supply: {df_check}
-            """
+        # Backup technology of the district heating grids, gas boilers
+        # unless the scenario sets another one (reGon2045: no gas)
+        backup_carrier = get_sector_parameters("heat", scenario).get(
+            "district_heating_backup", "gas_boiler"
+        )
+        if backup_carrier not in ["gas_boiler", "resistive_heater"]:
+            raise ValueError(
+                f"Scenario {scenario}: unknown district_heating_backup "
+                f"{backup_carrier}, expected gas_boiler or resistive_heater."
+            )
 
         # Add gas boilers as conventional backup capacities
-        backup = backup_gas_boilers(scenario)
+        if backup_carrier == "gas_boiler":
+            backup = backup_gas_boilers(scenario)
 
-        backup.to_postgis(
-            targets.get_table_name("district_heating_supply"),
-            schema=targets.get_table_schema("district_heating_supply"),
-            con=db.engine(),
-            if_exists="append",
-        )
+            backup.to_postgis(
+                targets.get_table_name("district_heating_supply"),
+                schema=targets.get_table_schema("district_heating_supply"),
+                con=db.engine(),
+                if_exists="append",
+            )
 
         # Insert resistive heaters which are not available in status quo
         if "status" not in scenario:
@@ -150,6 +144,48 @@ def district_heating():
 
             if not backup_rh.empty:
                 backup_rh.to_postgis(
+                    targets.get_table_name("district_heating_supply"),
+                    schema=targets.get_table_schema("district_heating_supply"),
+                    con=db.engine(),
+                    if_exists="append",
+                )
+
+        # Compare target values with the distributed supply incl. the backup
+        # resistive heaters; before the peak-gap backup, which may exceed
+        # the target on purpose.
+        # Status quo has no targets in the table and is not checked.
+        if "status" not in scenario:
+            df_check = db.select_dataframe(f"""
+                SELECT b.carrier, b.capacity AS target,
+                COALESCE(SUM(a.capacity), 0) AS distributed,
+                (COALESCE(SUM(a.capacity), 0) - b.capacity) / b.capacity
+                AS deviation
+                FROM {sources.tables['scenario_capacities']} b
+                LEFT JOIN {targets.tables['district_heating_supply']} a
+                ON a.scenario = b.scenario_name
+                AND CONCAT('urban_central_', a.carrier) = b.carrier
+                WHERE b.scenario_name = '{scenario}'
+                AND b.carrier IN (
+                    'urban_central_heat_pump',
+                    'urban_central_resistive_heater',
+                    'urban_central_geo_thermal',
+                    'urban_central_solar_thermal_collector')
+                AND b.capacity > 0
+                GROUP BY b.carrier, b.capacity
+                """)
+            # If the deviation is > 1%, throw an error
+            assert df_check.deviation.abs().max() < 0.01, (
+                f"Unexpected deviation between target value and distributed "
+                f"heat supply in {scenario}:\n{df_check}"
+            )
+
+        # Resistive heaters as backup instead of gas boilers. They are sized
+        # on all other supply, so this has to be the last insert.
+        if backup_carrier == "resistive_heater":
+            backup = backup_resistive_heaters_peak_gap(scenario)
+
+            if not backup.empty:
+                backup.to_postgis(
                     targets.get_table_name("district_heating_supply"),
                     schema=targets.get_table_schema("district_heating_supply"),
                     con=db.engine(),
@@ -398,7 +434,7 @@ class HeatSupply(Dataset):
     # scenarios with individual_heating_shares are written by HeatPumpsCascade,
     # and a dataset only reruns when its own version changes.
     #:
-    version: str = "0.0.22"
+    version: str = "0.0.25"
 
     sources = DatasetSources(
         tables={
@@ -414,6 +450,7 @@ class HeatSupply(Dataset):
             "etrago_buses": "grid.egon_etrago_bus",
             "weather_cells": "supply.egon_era5_weather_cells",
             "feedin_timeseries": "supply.egon_era5_renewable_feedin",
+            "district_heating_timeseries": "demand.egon_timeseries_district_heating",
         }
     )
 
@@ -494,14 +531,18 @@ class HeatSupply(Dataset):
                         table="supply.egon_district_heating",
                         rule_id="SANITY_DH_SUPPLY_AREA_REFERENCE",
                     ),
+                    # reGon2045 has resistive heaters instead of gas boilers
+                    # as backup (heat parameter district_heating_backup)
                     DistrictHeatingSupplyUniqueCarrier(
                         table="supply.egon_district_heating",
                         rule_id="SANITY_DH_SUPPLY_UNIQUE_CARRIER",
+                        scenarios_without_gas_boiler=["reGon2045"],
                     ),
                     DistrictHeatingSupplyScenarioTarget(
                         table="supply.egon_district_heating",
                         rule_id="SANITY_DH_SUPPLY_SCENARIO_TARGET",
                         rtol=0.01,
+                        lower_bound_only={"reGon2045": ["resistive_heater"]},
                     ),
                     DistrictHeatingSupplyChpCapacity(
                         table="supply.egon_district_heating",
@@ -530,7 +571,13 @@ class HeatSupply(Dataset):
                             "scenario",
                         ],
                         value_set_columns={
-                            "carrier": ["heat_pump", "gas_boiler"],
+                            # resistive_heater rows are written by
+                            # HeatPumpsCascade for share scenarios
+                            "carrier": [
+                                "heat_pump",
+                                "gas_boiler",
+                                "resistive_heater",
+                            ],
                             "scenario": [
                                 "eGon2035",
                                 "reGon2037",

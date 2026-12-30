@@ -67,6 +67,14 @@ Added
   demand.egon_ev_bus_charging_depot for eDisGo and aggregated per eTraGo bus
   under the new carrier 'land_transport_bus'
   `#1461 <https://github.com/openego/eGon-data/issues/1461>`_
+* Add validation rules for the public bus charging tables
+  (``egon_ev_bus_charging_depot`` and the ``land_transport_bus`` loads in
+  ``egon_etrago_load``/``_timeseries``) to PublicBusCharging: column types and
+  values, depot count and annual energy per scenario, consistency of the
+  series with peak load and annual demand, voltage level and bus assignment,
+  comparison with the input files, hourly match of the eTraGo loads with the
+  depot sums, and no bus loads in scenarios without bus data.
+  `#1526 <https://github.com/openego/eGon-data/issues/1526>`_
 
 * Add electric HGV charging demand model (vehicle classes N2, N3, N3S) for the
   NEP-2025-aligned scenarios reGon2037 and reGon2045, as a sibling dataset to
@@ -114,6 +122,43 @@ Changed
   validate the table. Affected datasets: HeatSupply, HeatPumpsCascade,
   HeatEtrago, HtsEtragoTable
   `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
+* Replace the central gas boilers in reGon2045 by resistive heaters as
+  backup of each district heating grid, set by the new heat parameter
+  ``district_heating_backup``. The backup covers the gap between the peak
+  heat demand of the grid and its firm capacity (CHP, geothermal, resistive
+  heaters and heat pumps with the COP in the peak hour). Scenarios without
+  the parameter keep the gas boilers. HeatSupply now depends on
+  HeatTimeSeries and RenewableFeedin. SANITY_DH_SUPPLY_UNIQUE_CARRIER and
+  SANITY_DH_SUPPLY_SCENARIO_TARGET allow reGon2045 without gas boilers and
+  with more resistive heaters than the target. Affected datasets:
+  ScenarioParameters, HeatSupply, HeatPumpsCascade, HeatEtrago
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
+* Take the targets of large heat pumps and electric boilers in district
+  heating for reGon2037 and reGon2045 from the NEP 2025 (2nd draft,
+  table 4, scenario C: 8.3 / 9.8 GW heat pumps, 13.8 / 13.5 GW electric
+  boilers) instead of the "Kurzstudie_KWK" sheet, which gave 1.2 GW each
+  for both scenarios. The values are read from the new rows
+  "Grosswaermepumpen" and "Elektrokessel" of the NEP sheets in
+  NEP_V2025_scnC2037.xlsx, which needs the updated data bundle. Solar and
+  geothermal targets are unchanged. Affected datasets: ScenarioCapacities;
+  HeatSupply and downstream have to be rerun
+  `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
+* Lower the estimated full load hours of CHP plants in the district heating
+  cascade from 8760 h to 2000 h for all scenarios (Evaluierung der KWK
+  2026, AGFW-Hauptbericht 2024). With 8760 h, CHP plants covered the whole
+  demand of many small and medium grids, so these got no heat pumps. The
+  value only changes the distribution of the targets to the grids, not
+  their sums. Affected datasets: HeatSupply
+  `#1563 <https://github.com/openego/eGon-data/issues/1563>`_
+* Skip the ``rural_gas_boiler`` loads in HtsEtragoTable when there is no
+  gas boiler demand, as in reGon2045 without German CH4 buses, instead of
+  failing with a KeyError. Affected datasets: HtsEtragoTable
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
+* Write no ``CH4`` time series of zeros for MV grids without gas boilers
+  in demand.egon_etrago_timeseries_individual_heating.
+  SANITY_HP_TIMESERIES_COVERAGE no longer requires a ``CH4`` series per
+  MV grid. Affected datasets: HeatPumpsCascade
+  `#1590 <https://github.com/openego/eGon-data/issues/1590>`_
 * Changes to improve the matching of the Kraftwerksliste from the NEP
   and the corresponding MaStR-data for CHP. 
   '#1494 <https://github.com/openego/eGon-data/issues/1494>`_
@@ -196,6 +241,10 @@ Changed
   table. Affected datasets: EtragoSetup, HeatEtrago, HtsEtragoTable and
   FinalValidations
   `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
+* Rename the grid-scale battery carrier 'BESS' to 'battery', aligning German
+  and foreign batteries; cost parameters renamed accordingly
+  ('battery inverter', 'battery storage', capital_cost 'battery')
+  `#1582 <https://github.com/openego/eGon-data/issues/1582>`_
 
 
 Bug Fixes
@@ -330,6 +379,10 @@ Bug Fixes
 * Fix rural heat loads lost by the exact geometry join between heat buses
   and MV grid districts: 59 rural heat buses had no load
   `#1599 <https://github.com/openego/eGon-data/issues/1599>`_
+* Fix grid-scale batteries abroad missing in the status-quo scenarios (only
+  GB had a capacity): use one status-quo value per country from Eurostat
+  ``nrg_inf_bt`` (2024, from 1 MWh upwards) and Modo Energy for GB
+  `#1584 <https://github.com/openego/eGon-data/issues/1584>`_
 
 Version 2.0.0 (2025-08-20)
 ==========================

@@ -1083,8 +1083,9 @@ class HeatTimeseriesCoverage(_HeatPumpRule):
 
     The dataset writes a ``heat_pump`` series for every MV grid with heat
     demand, plus a ``CH4`` series for the gas boilers in scenarios other
-    than the status quo -- also for grids without heat pumps or gas
-    boilers, whose series are zero. Scenarios with
+    than the status quo. The ``CH4`` series is only written for grids with
+    gas boiler demand, so it may be missing for single grids (or all grids,
+    e.g. in reGon2045). Scenarios with
     ``individual_heating_shares`` also write a ``resistive_heater`` series.
     The MV grids are selected like in
     :func:`~egon.data.datasets.heat_supply.individual_heating.
@@ -1132,7 +1133,8 @@ class HeatTimeseriesCoverage(_HeatPumpRule):
             have = set(series.loc[series.carrier == carrier, "bus_id"])
             missing = sorted(grids - have)
             extra = sorted(have - grids)
-            if missing:
+            # CH4 series only for grids with gas boiler demand
+            if missing and carrier != GAS_CARRIER:
                 problems.append(
                     f"{len(missing)} grids without '{carrier}' series "
                     f"(e.g. {_examples(missing)})"
