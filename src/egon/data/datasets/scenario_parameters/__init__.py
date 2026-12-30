@@ -400,7 +400,7 @@ class ScenarioParameters(Dataset):
     #:
     name: str = "ScenarioParameters"
     #:
-    version: str = "0.0.28"
+    version: str = "0.0.31"
 
     sources = DatasetSources(
         urls={
