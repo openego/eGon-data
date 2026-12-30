@@ -684,7 +684,12 @@ def insert_large_chp(sources, target, EgonChp, scenario):
                 th_capacity=row.th_capacity,
                 voltage_level=row.voltage_level,
                 electrical_bus_id=row.bus_id,
-                ch4_bus_id=row.gas_bus_id,
+                # 'others' do not need a CH4 bus. In reGon2045 there are no CH4
+                # buses in Germany, so write NULL (NaN fails in an integer
+                # column).
+                ch4_bus_id=(
+                    None if pd.isna(row.gas_bus_id) else row.gas_bus_id
+                ),
                 district_heating=row.district_heating,
                 scenario=scenario,
                 geom=f"SRID=4326;POINT({row.geometry.x} {row.geometry.y})",
