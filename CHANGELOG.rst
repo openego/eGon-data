@@ -159,6 +159,15 @@ Changed
 * Attach the data center loads to existing AC buses and drop the dedicated
   data center buses and connection lines
   `#1557 <https://github.com/openego/eGon-data/issues/1557>`_
+* Improve spatial distribution of real home batteries: each MaStR home
+  battery is assigned to the building of the pv plant at the same MaStR
+  location (``LokationMastrNummer``) or of the same operator
+  (``AnlagenbetreiberMastrNummer``), the remaining ones to a random free
+  pv building of their grid with a plausible ratio of battery to pv
+  capacity; batteries above 1 MW get no building; bus and building are
+  stored in ``supply.egon_storages``, rows without capacity are no longer
+  written
+  `#1609 <https://github.com/openego/eGon-data/issues/1609>`_
 * Rename the grid-scale battery carrier 'BESS' to 'battery', aligning German
   and foreign batteries; cost parameters renamed accordingly
   ('battery inverter', 'battery storage', capital_cost 'battery')
@@ -291,6 +300,14 @@ Bug Fixes
   `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
 * Fix district heating areas lost by exact geometry joins with heat buses
   `#1568 <https://github.com/openego/eGon-data/issues/1568>`_
+* Fix home battery capacities missing the scenario targets: status quo
+  scenarios use MaStR home batteries only, for future scenarios the
+  residual capacity to the national target is scaled to hit the target
+  exactly and grids without free pv buildings get no residual; each real
+  home battery is assigned to only one building and MaStR batteries
+  outside of all mv grid districts are assigned to the nearest grid
+  within 1 km instead of ``bus_id = -1``
+  `#1589 <https://github.com/openego/eGon-data/issues/1589>`_
 * Fix the OSM download failing with ``HTTP Error 308``: update the
   Geofabrik URLs to their new location
   `#1587 <https://github.com/openego/eGon-data/issues/1587>`_
